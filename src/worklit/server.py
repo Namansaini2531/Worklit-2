@@ -1,18 +1,24 @@
-"""Worklit FastAPI server bound to 127.0.0.1 with per-launch token and Origin checks."""
+"""Worklit FastAPI server bound to 127.0.0.1 with per-launch token, Origin checks, WebSocket, and SPA serving."""
 
 from __future__ import annotations
 
+import asyncio
+import html
+import shutil
+from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
-from fastapi.responses import JSONResponse
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect, status
+from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from .auth import allowed_origins_for_port, generate_launch_token, is_origin_allowed, verify_token
 from .catalogue import compute_risk_summary, export_catalogue_metadata, validate_and_compile_workflow
-from .config import APP_NAME, APP_VERSION, DEFAULT_HOST, DEFAULT_PORT, ENGINE_NAME, WorklitPaths
+from .config import APP_NAME, APP_VERSION, DEFAULT_HOST, DEFAULT_PORT, ENGINE_NAME, WorklitPaths, get_project_root
 from .credentials import ALLOWED_PROVIDERS, CredentialStore
 from .db import WorklitDB
 from .editor import apply_manual_edit
+from .journal import RunJournal, format_log_lines
 from .model_adapter import (
     ALL_PROVIDERS,
     DEFAULT_MODELS,
@@ -23,13 +29,19 @@ from .model_adapter import (
 from .models import (
     CredentialStoreError,
     ModelError,
+    SandboxError,
     SchemaValidationError,
     SecretViolationError,
     WorkflowNotFoundError,
+    WorklitError,
 )
 from .planner import describe_workflow_plain, draft_workflow, edit_workflow_with_model
+from .runner import RunManager
 from .templates import get_template, list_templates
 from .workflow_store import WorkflowStore
+
+ALLOWED_BROWSER_MODES = frozenset({"auto", "hidden", "visible"})
+ALLOWED_LANGUAGES = frozenset({"en", "hi"})
 
 
 def _safe_has_key(cred_store: CredentialStore, provider: str) -> bool:
@@ -47,32 +59,40 @@ def create_app(
     extra_origins: tuple[str, ...] = (),
     credentials: CredentialStore | None = None,
     model_adapter_override: ModelAdapter | None = None,
+    frontend_dist: Path | None = None,
 ) -> FastAPI:
     """Create a Worklit FastAPI application with strict loopback security."""
     paths = WorklitPaths.from_root(data_dir).ensure_dirs()
     db = WorklitDB(paths.db_path)
     cred_store = credentials or CredentialStore()
     store = WorkflowStore(paths, db)
+    runner = RunManager(paths, db)
     token = launch_token or generate_launch_token()
     allowed_origins = allowed_origins_for_port(port, extra_origins=extra_origins)
+    dist_dir = Path(frontend_dist) if frontend_dist is not None else (get_project_root() / "frontend" / "dist")
 
     app = FastAPI(title=APP_NAME, version=APP_VERSION, docs_url=None, redoc_url=None)
     app.state.paths = paths
     app.state.db = db
     app.state.store = store
+    app.state.runner = runner
     app.state.credentials = cred_store
     app.state.launch_token = token
     app.state.allowed_origins = allowed_origins
 
     @app.middleware("http")
-    async def check_origin(request: Request, call_next: Any) -> Any:
+    async def check_origin_and_headers(request: Request, call_next: Any) -> Any:
         origin = request.headers.get("origin")
         if not is_origin_allowed(origin, allowed_origins):
             return JSONResponse(
                 status_code=status.HTTP_403_FORBIDDEN,
                 content={"error": "Origin not allowed."},
             )
-        return await call_next(request)
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Content-Security-Policy", "frame-ancestors 'none'")
+        return response
 
     def require_token(x_worklit_token: str | None = Header(default=None)) -> None:
         if not verify_token(app.state.launch_token, x_worklit_token):
@@ -96,6 +116,19 @@ def create_app(
             credentials=cred_store,
         )
 
+    def _load_settings() -> dict[str, Any]:
+        return {
+            "provider": str(db.get_setting("provider", "gemini")),
+            "model": str(db.get_setting("model", DEFAULT_MODELS["gemini"])),
+            "base_url": str(db.get_setting("base_url", "")),
+            "allowed_folders": list(db.get_setting("allowed_folders", [])),
+            "browser_mode": str(db.get_setting("browser_mode", "auto")),
+            "language": str(db.get_setting("language", "en")),
+            "local_only": bool(db.get_setting("local_only", False)),
+        }
+
+    # --- Health & metadata ---
+
     @app.get("/api/health")
     def health() -> dict[str, str]:
         return {"status": "ok", "app": APP_NAME, "engine": ENGINE_NAME}
@@ -103,6 +136,8 @@ def create_app(
     @app.get("/api/catalogue", dependencies=[Depends(require_token)])
     def get_catalogue() -> dict[str, Any]:
         return {"steps": export_catalogue_metadata()}
+
+    # --- Gallery / templates ---
 
     @app.get("/api/templates", dependencies=[Depends(require_token)])
     def api_list_templates() -> dict[str, Any]:
@@ -120,6 +155,17 @@ def create_app(
             "plan_en": describe_workflow_plain(wf, language="en"),
             "plan_hi": describe_workflow_plain(wf, language="hi"),
         }
+
+    @app.post("/api/gallery/install/{template_id}", dependencies=[Depends(require_token)])
+    def api_install_template(template_id: str) -> dict[str, Any]:
+        try:
+            wf = get_template(template_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        saved = store.save(wf, source="template")
+        return {"installed": True, "workflow": saved, "risk_summary": compute_risk_summary(saved)}
+
+    # --- Workflows & planner ---
 
     @app.post("/api/workflows/validate", dependencies=[Depends(require_token)])
     def validate_workflow(payload: dict[str, Any]) -> dict[str, Any]:
@@ -227,6 +273,43 @@ def create_app(
             "plan_hi": describe_workflow_plain(updated, language="hi"),
         }
 
+    # --- Settings & providers (zero secrets stored or returned) ---
+
+    @app.get("/api/settings", dependencies=[Depends(require_token)])
+    def api_get_settings() -> dict[str, Any]:
+        return _load_settings()
+
+    @app.post("/api/settings", dependencies=[Depends(require_token)])
+    def api_update_settings(payload: dict[str, Any]) -> dict[str, Any]:
+        if "provider" in payload:
+            prov = str(payload["provider"]).lower().strip()
+            if prov not in ALL_PROVIDERS:
+                raise HTTPException(status_code=422, detail=f"Unsupported provider: {prov!r}")
+            db.set_setting("provider", prov)
+        if "model" in payload:
+            db.set_setting("model", str(payload["model"]).strip()[:120])
+        if "base_url" in payload:
+            db.set_setting("base_url", str(payload["base_url"]).strip()[:240])
+        if "allowed_folders" in payload:
+            folders = payload["allowed_folders"]
+            if not isinstance(folders, list):
+                raise HTTPException(status_code=422, detail="allowed_folders must be a list.")
+            cleaned = [str(Path(f).expanduser()) for f in folders if str(f).strip()]
+            db.set_setting("allowed_folders", cleaned)
+        if "browser_mode" in payload:
+            mode = str(payload["browser_mode"]).lower().strip()
+            if mode not in ALLOWED_BROWSER_MODES:
+                raise HTTPException(status_code=422, detail=f"Invalid browser_mode: {mode!r}")
+            db.set_setting("browser_mode", mode)
+        if "language" in payload:
+            lang = str(payload["language"]).lower().strip()
+            if lang not in ALLOWED_LANGUAGES:
+                raise HTTPException(status_code=422, detail=f"Invalid language: {lang!r}")
+            db.set_setting("language", lang)
+        if "local_only" in payload:
+            db.set_setting("local_only", bool(payload["local_only"]))
+        return _load_settings()
+
     @app.get("/api/providers/status", dependencies=[Depends(require_token)])
     def api_providers_status() -> dict[str, Any]:
         statuses = []
@@ -253,7 +336,6 @@ def create_app(
             cred_store.set_api_key(provider, api_key)
         except CredentialStoreError as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
-        # Never echo the saved key back to the caller.
         return {"saved": True, "provider": provider}
 
     @app.post("/api/providers/test", dependencies=[Depends(require_token)])
@@ -271,21 +353,193 @@ def create_app(
                 "message_hi": exc.message_hi,
             }
 
+    # --- Maintenance ---
+
+    @app.post("/api/maintenance/clear-logs", dependencies=[Depends(require_token)])
+    def api_clear_logs() -> dict[str, Any]:
+        removed = 0
+        for p in paths.logs.iterdir():
+            if p.is_file():
+                p.unlink()
+                removed += 1
+        return {"cleared_files": removed}
+
+    @app.post("/api/maintenance/empty-trash", dependencies=[Depends(require_token)])
+    def api_empty_trash() -> dict[str, Any]:
+        removed = 0
+        for p in paths.trash.iterdir():
+            if p.is_file():
+                p.unlink()
+                removed += 1
+            elif p.is_dir():
+                shutil.rmtree(p)
+                removed += 1
+        return {"removed_items": removed}
+
+    # --- Runs, approvals, undo, and live WebSocket progress ---
+
     @app.get("/api/runs", dependencies=[Depends(require_token)])
     def list_runs() -> dict[str, Any]:
         return {"runs": db.list_runs()}
+
+    @app.post("/api/runs/start", dependencies=[Depends(require_token)])
+    async def api_start_run(payload: dict[str, Any]) -> dict[str, Any]:
+        wf_raw = payload.get("workflow")
+        if wf_raw is None and payload.get("workflow_id"):
+            try:
+                wf_raw = store.load(str(payload["workflow_id"]))
+            except WorkflowNotFoundError as exc:
+                raise HTTPException(status_code=404, detail=str(exc)) from exc
+        if wf_raw is None:
+            raise HTTPException(status_code=422, detail="Provide 'workflow_id' or 'workflow'.")
+
+        allowed_folders = payload.get("allowed_folders")
+        if allowed_folders is None:
+            allowed_folders = db.get_setting("allowed_folders", [])
+        role_bindings = payload.get("role_bindings") or {}
+        dry_run = bool(payload.get("dry_run", False))
+        roll_no = str(payload.get("roll_no", "CS2027-001")).strip()[:40]
+
+        adapter = None
+        try:
+            needs_model = any(
+                s.get("type") in {"classify", "summarise"} for s in wf_raw.get("steps", [])
+            )
+            if needs_model and not dry_run:
+                adapter = _resolve_adapter(payload)
+        except ModelError:
+            adapter = None  # Runner will emit a clean bilingual error when hitting the model step.
+
+        try:
+            record = await runner.start_run(
+                wf_raw,
+                allowed_roots=allowed_folders,
+                role_bindings=role_bindings,
+                dry_run=dry_run,
+                model_adapter=adapter,
+                roll_no=roll_no,
+            )
+        except (SchemaValidationError, SandboxError, SecretViolationError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return record.to_public_dict()
+
+    @app.get("/api/runs/{run_id}", dependencies=[Depends(require_token)])
+    def api_get_run(run_id: str) -> dict[str, Any]:
+        try:
+            record, journal = runner.get_run(run_id)
+        except WorklitError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return record.to_public_dict(include_entries=True, journal=journal)
+
+    @app.get("/api/runs/{run_id}/log", dependencies=[Depends(require_token)])
+    def api_get_run_log(run_id: str, lang: str = "en") -> dict[str, Any]:
+        log_path = paths.logs / f"{run_id}.jsonl"
+        if not log_path.is_file():
+            raise HTTPException(status_code=404, detail="Run log not found.")
+        entries = RunJournal(log_path, run_id, "unknown").read_entries()
+        use_lang = "hi" if lang == "hi" else "en"
+        return {"run_id": run_id, "language": use_lang, "entries": entries, "lines": format_log_lines(entries, use_lang)}
+
+    @app.post("/api/runs/{run_id}/approve", dependencies=[Depends(require_token)])
+    def api_approve_run(run_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        approval_id = str(payload.get("approval_id", ""))
+        # Default is ALWAYS False (No).
+        approved = bool(payload.get("approved", False))
+        try:
+            matched = runner.resolve_approval(run_id, approval_id, approved=approved)
+        except WorklitError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        if not matched:
+            raise HTTPException(status_code=409, detail="Approval ID not pending.")
+        return {"resolved": True, "approved": approved}
+
+    @app.post("/api/runs/{run_id}/watch", dependencies=[Depends(require_token)])
+    def api_watch_run(run_id: str) -> dict[str, Any]:
+        try:
+            runner.request_watch(run_id)
+        except WorklitError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return {"watch_requested": True}
+
+    @app.post("/api/runs/{run_id}/undo", dependencies=[Depends(require_token)])
+    def api_undo_run(run_id: str) -> dict[str, Any]:
+        try:
+            summary = runner.undo(run_id)
+        except (WorklitError, SandboxError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {
+            "restored": summary.restored,
+            "trashed_created": summary.trashed_created,
+            "skipped_conflicts": summary.skipped_conflicts,
+            "irreversible_notices": summary.irreversible_notices,
+        }
+
+    @app.websocket("/ws/runs/{run_id}")
+    async def ws_run_events(websocket: WebSocket, run_id: str) -> None:
+        origin = websocket.headers.get("origin")
+        ws_token = websocket.query_params.get("token")
+        if not is_origin_allowed(origin, allowed_origins) or not verify_token(app.state.launch_token, ws_token):
+            await websocket.close(code=1008)
+            return
+
+        try:
+            record, journal = runner.get_run(run_id)
+        except WorklitError:
+            await websocket.close(code=1008)
+            return
+
+        await websocket.accept()
+        queue = runner.subscribe(run_id)
+        try:
+            # Send initial snapshot so reconnecting clients catch up cleanly.
+            await websocket.send_json(
+                {
+                    "type": "snapshot",
+                    "run": record.to_public_dict(include_entries=True, journal=journal),
+                }
+            )
+            while True:
+                if record.status in {"completed", "failed", "cancelled"} and queue.empty():
+                    break
+                try:
+                    event = await asyncio.wait_for(queue.get(), timeout=1.0)
+                    await websocket.send_json(event)
+                except asyncio.TimeoutError:
+                    continue
+        except WebSocketDisconnect:
+            pass
+        finally:
+            runner.unsubscribe(run_id, queue)
+
+    # --- Serve built React SPA if frontend/dist exists ---
+
+    if dist_dir.is_dir():
+        assets_dir = dist_dir / "assets"
+        if assets_dir.is_dir():
+            app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
+
+        @app.get("/{full_path:path}", response_class=HTMLResponse)
+        def serve_spa(full_path: str) -> HTMLResponse:
+            if full_path.startswith("api/") or full_path.startswith("ws/"):
+                raise HTTPException(status_code=404, detail="Not found")
+            index_file = dist_dir / "index.html"
+            if not index_file.is_file():
+                raise HTTPException(status_code=404, detail="Frontend build missing.")
+            raw_html = index_file.read_text(encoding="utf-8")
+            meta_tag = f'<meta name="worklit-token" content="{html.escape(app.state.launch_token, quote=True)}" />'
+            injected = raw_html.replace("</head>", f"  {meta_tag}\n</head>", 1)
+            return HTMLResponse(content=injected, headers={"Cache-Control": "no-store"})
 
     return app
 
 
 def run_server(port: int = DEFAULT_PORT) -> None:
-    """Start Worklit strictly on 127.0.0.1 and print the per-launch token."""
+    """Start Worklit strictly on 127.0.0.1 and print the per-launch URL + token."""
     import uvicorn
 
     token = generate_launch_token()
     app = create_app(port=port, launch_token=token)
     print(f"{APP_NAME} listening on http://{DEFAULT_HOST}:{port}")
-    print(f"Launch token: {token}")
     uvicorn.run(app, host=DEFAULT_HOST, port=port, log_level="info")
 
 

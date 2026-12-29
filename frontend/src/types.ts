@@ -1,0 +1,191 @@
+export type RiskLevel = "low" | "medium" | "high" | "critical";
+export type Language = "en" | "hi";
+export type BrowserMode = "auto" | "hidden" | "visible";
+export type NavModule = "new" | "workflows" | "gallery" | "settings";
+
+export interface RoleSpec {
+  description: string;
+  kind: "folder" | "file";
+  required: boolean;
+  default_known_folder?: string;
+}
+
+export interface WorkflowPermissions {
+  read_roles: string[];
+  write_roles: string[];
+  delete_roles: string[];
+  network_domains: string[];
+  external_actions: string[];
+  chain_workflows: string[];
+}
+
+export interface WorkflowStep {
+  id: string;
+  type: string;
+  label?: string;
+  description?: string;
+  params: Record<string, unknown>;
+  inputs: string[];
+  outputs: string[];
+  risk: RiskLevel;
+  requires_approval: boolean;
+  retry: number;
+  repeat_safe: boolean;
+}
+
+export interface Workflow {
+  schema_version: string;
+  id: string;
+  name: string;
+  version: string;
+  description: string;
+  language: Language;
+  roles: Record<string, RoleSpec>;
+  allowed_domains: string[];
+  permissions: WorkflowPermissions;
+  steps: WorkflowStep[];
+  metadata?: {
+    created_at?: string;
+    updated_at?: string;
+    source?: string;
+    author?: string;
+  };
+}
+
+export interface RiskSummary {
+  max_risk: RiskLevel;
+  approval_steps: number;
+  step_count: number;
+  uses_model: boolean;
+  uses_browser: boolean;
+}
+
+export interface WorkflowDiff {
+  from_version: string;
+  to_version: string;
+  added_steps: string[];
+  removed_steps: string[];
+  modified_steps: Array<{
+    id: string;
+    changed_fields: string[];
+    old_risk?: string;
+    new_risk?: string;
+  }>;
+  reordered: boolean;
+  added_roles: string[];
+  removed_roles: string[];
+  added_domains: string[];
+  removed_domains: string[];
+  permissions: {
+    has_new_permissions: boolean;
+    added: WorkflowPermissions;
+    removed: Partial<WorkflowPermissions>;
+  };
+}
+
+export interface SavedWorkflowMeta {
+  id: string;
+  name: string;
+  version: string;
+  max_risk: RiskLevel;
+  source: string;
+  path: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TemplateSummary {
+  id: string;
+  name: string;
+  version: string;
+  description: string;
+  roles: Record<string, RoleSpec>;
+  permissions: WorkflowPermissions;
+  allowed_domains: string[];
+  risk_summary: RiskSummary;
+}
+
+export interface PendingApproval {
+  approval_id: string;
+  step_id: string;
+  step_type: string;
+  prompt_en: string;
+  prompt_hi: string;
+  action_summary: string;
+  default: false;
+}
+
+export interface JournalEntry {
+  seq: number;
+  timestamp: string;
+  phase: string;
+  action: string;
+  status: string;
+  reason: string;
+  message_en: string;
+  message_hi: string;
+  step_id: string | null;
+  step_type: string | null;
+  paths: string[];
+}
+
+export interface RunRecord {
+  run_id: string;
+  workflow_id: string;
+  workflow_name?: string;
+  workflow_version?: string;
+  dry_run: boolean;
+  status: string;
+  current_step_index?: number;
+  total_steps?: number;
+  step_statuses?: Record<string, string>;
+  files_touched?: string[];
+  pending_approval?: PendingApproval | null;
+  error?: string | null;
+  started_at: string;
+  finished_at?: string | null;
+  watch_requested?: boolean;
+  entries?: JournalEntry[];
+  log_en?: string[];
+  log_hi?: string[];
+  summary?: {
+    workflow_name?: string;
+    total_steps?: number;
+    files_touched?: number;
+    error?: string | null;
+  };
+}
+
+export interface AppSettings {
+  provider: string;
+  model: string;
+  base_url: string;
+  allowed_folders: string[];
+  browser_mode: BrowserMode;
+  language: Language;
+  local_only: boolean;
+}
+
+export interface ProviderStatus {
+  provider: string;
+  is_local: boolean;
+  default_model: string;
+  has_api_key: boolean;
+}
+
+export interface CatalogueStepSpec {
+  type: string;
+  category: string;
+  summary: string;
+  uses_model: boolean;
+  requires_browser: boolean;
+  reversible: boolean;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: "user" | "assistant" | "system";
+  text: string;
+  repaired?: boolean;
+  diff?: WorkflowDiff;
+}
