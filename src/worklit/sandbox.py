@@ -54,9 +54,11 @@ def _is_within(child_real: str, root_real: str) -> bool:
 
 
 def validate_segment_name(segment: str) -> None:
-    """Reject empty, traversal, reserved Windows device names, ADS colons, and control chars."""
+    """Reject empty, traversal, separators, reserved Windows device names, ADS colons, and control chars."""
     if not segment or segment in {".", ".."}:
         raise PathTraversalError(f"Invalid or traversal path segment: {segment!r}")
+    if "/" in segment or "\\" in segment:
+        raise PathTraversalError(f"Path separator rejected in filename segment: {segment!r}")
     if any(ord(ch) < 32 for ch in segment):
         raise PathTraversalError(f"Control character rejected in path segment: {segment!r}")
     if ":" in segment:
