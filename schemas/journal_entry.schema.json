@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://worklit.local/schemas/journal_entry.schema.json",
+  "title": "Worklit Journal Entry",
+  "description": "Single JSON-lines entry in a run audit journal. Never contains file contents, passwords, cookies, or API keys.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "seq",
+    "timestamp",
+    "run_id",
+    "workflow_id",
+    "step_id",
+    "step_type",
+    "phase",
+    "action",
+    "status",
+    "reason",
+    "message_en",
+    "message_hi",
+    "paths",
+    "undo_op",
+    "meta"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "seq": { "type": "integer", "minimum": 1 },
+    "timestamp": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "run_id": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "workflow_id": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "step_id": { "type": ["string", "null"], "maxLength": 80 },
+    "step_type": { "type": ["string", "null"], "maxLength": 40 },
+    "phase": {
+      "type": "string",
+      "enum": ["before", "after", "blocked", "skipped", "info", "undo", "mode_change", "error"]
+    },
+    "action": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "status": {
+      "type": "string",
+      "enum": ["pending", "ok", "blocked", "skipped", "failed", "undone", "conflict"]
+    },
+    "reason": { "type": "string", "maxLength": 500 },
+    "message_en": { "type": "string", "minLength": 1, "maxLength": 600 },
+    "message_hi": { "type": "string", "minLength": 1, "maxLength": 600 },
+    "paths": {
+      "type": "array",
+      "maxItems": 64,
+      "items": { "type": "string", "maxLength": 512 }
+    },
+    "undo_op": {
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "irreversible"],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "copy_created",
+                "moved",
+                "zip_created",
+                "report_created",
+                "trashed",
+                "web_action",
+                "none"
+              ]
+            },
+            "irreversible": { "type": "boolean" },
+            "src": { "type": ["string", "null"], "maxLength": 512 },
+            "dst": { "type": ["string", "null"], "maxLength": 512 },
+            "trash_path": { "type": ["string", "null"], "maxLength": 512 },
+            "sha256_before": { "type": ["string", "null"], "pattern": "^[a-f0-9]{64}$" },
+            "sha256_after": { "type": ["string", "null"], "pattern": "^[a-f0-9]{64}$" },
+            "note_en": { "type": "string", "maxLength": 300 },
+            "note_hi": { "type": "string", "maxLength": 300 }
+          }
+        }
+      ]
+    },
+    "meta": {
+      "type": "object",
+      "maxProperties": 32
+    }
+  }
+}

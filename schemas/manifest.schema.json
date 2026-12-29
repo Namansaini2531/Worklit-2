@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://worklit.local/schemas/manifest.schema.json",
+  "title": "Kitbag Package Manifest",
+  "description": "Metadata manifest inside a .kitbag workflow package.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "name",
+    "version",
+    "description",
+    "created_at",
+    "entry",
+    "roles",
+    "permissions",
+    "allowed_domains",
+    "risk_summary",
+    "has_prompts",
+    "has_samples",
+    "compatibility"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "description": { "type": "string", "maxLength": 1000 },
+    "author": { "type": "string", "maxLength": 120 },
+    "created_at": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "entry": { "const": "workflow.json" },
+    "roles": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-z][a-z0-9_]{0,39}$": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["description", "kind", "required"],
+          "properties": {
+            "description": { "type": "string", "minLength": 1, "maxLength": 240 },
+            "kind": { "type": "string", "enum": ["folder", "file"] },
+            "required": { "type": "boolean" },
+            "default_known_folder": {
+              "type": "string",
+              "enum": ["downloads", "documents", "desktop", "pictures", "home"]
+            }
+          }
+        }
+      }
+    },
+    "permissions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "read_roles",
+        "write_roles",
+        "delete_roles",
+        "network_domains",
+        "external_actions",
+        "chain_workflows"
+      ],
+      "properties": {
+        "read_roles": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,39}$" }
+        },
+        "write_roles": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,39}$" }
+        },
+        "delete_roles": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,39}$" }
+        },
+        "network_domains": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*|127\\.0\\.0\\.1)(:\\d{1,5})?$"
+          }
+        },
+        "external_actions": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": ["submit", "send", "upload", "pay", "delete", "chain"]
+          }
+        },
+        "chain_workflows": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$" }
+        }
+      }
+    },
+    "allowed_domains": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 32,
+      "items": {
+        "type": "string",
+        "pattern": "^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*|127\\.0\\.0\\.1)(:\\d{1,5})?$"
+      }
+    },
+    "risk_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max_risk", "approval_steps", "step_count", "uses_model", "uses_browser"],
+      "properties": {
+        "max_risk": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "approval_steps": { "type": "integer", "minimum": 0 },
+        "step_count": { "type": "integer", "minimum": 1 },
+        "uses_model": { "type": "boolean" },
+        "uses_browser": { "type": "boolean" }
+      }
+    },
+    "has_prompts": { "type": "boolean" },
+    "has_samples": { "type": "boolean" },
+    "compatibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["os", "min_app_version", "engine"],
+      "properties": {
+        "os": { "const": "windows" },
+        "min_app_version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+        "engine": { "const": "worklit" }
+      }
+    }
+  }
+}

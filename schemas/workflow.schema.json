@@ -1,0 +1,213 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://worklit.local/schemas/workflow.schema.json",
+  "title": "Worklit Workflow",
+  "description": "Compiled and validated workflow stored locally and packaged in .kitbag files. Risk and requires_approval are always computed by code, never taken from a model.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "name",
+    "version",
+    "description",
+    "language",
+    "roles",
+    "allowed_domains",
+    "permissions",
+    "steps"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000
+    },
+    "language": {
+      "type": "string",
+      "enum": ["en", "hi"]
+    },
+    "roles": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-z][a-z0-9_]{0,39}$": {
+          "$ref": "#/$defs/role"
+        }
+      }
+    },
+    "allowed_domains": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 32,
+      "items": {
+        "type": "string",
+        "pattern": "^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*|127\\.0\\.0\\.1)(:\\d{1,5})?$"
+      }
+    },
+    "permissions": { "$ref": "#/$defs/permissions" },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": { "$ref": "#/$defs/step" }
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "created_at": { "type": "string", "maxLength": 64 },
+        "updated_at": { "type": "string", "maxLength": 64 },
+        "source": {
+          "type": "string",
+          "enum": ["template", "model", "manual", "imported"]
+        },
+        "author": { "type": "string", "maxLength": 120 }
+      }
+    }
+  },
+  "$defs": {
+    "role": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["description", "kind", "required"],
+      "properties": {
+        "description": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "kind": { "type": "string", "enum": ["folder", "file"] },
+        "required": { "type": "boolean" },
+        "default_known_folder": {
+          "type": "string",
+          "enum": ["downloads", "documents", "desktop", "pictures", "home"]
+        }
+      }
+    },
+    "permissions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "read_roles",
+        "write_roles",
+        "delete_roles",
+        "network_domains",
+        "external_actions",
+        "chain_workflows"
+      ],
+      "properties": {
+        "read_roles": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,39}$" }
+        },
+        "write_roles": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,39}$" }
+        },
+        "delete_roles": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,39}$" }
+        },
+        "network_domains": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*|127\\.0\\.0\\.1)(:\\d{1,5})?$"
+          }
+        },
+        "external_actions": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": ["submit", "send", "upload", "pay", "delete", "chain"]
+          }
+        },
+        "chain_workflows": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$" }
+        }
+      }
+    },
+    "step_type": {
+      "type": "string",
+      "enum": [
+        "scan_folder",
+        "find_files",
+        "read_snippet",
+        "check_rubric",
+        "classify",
+        "summarise",
+        "rename_copy",
+        "move",
+        "zip",
+        "write_report",
+        "browser_goto",
+        "browser_click",
+        "browser_fill",
+        "browser_upload",
+        "browser_download",
+        "browser_verify",
+        "approval",
+        "run_workflow"
+      ]
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "params",
+        "inputs",
+        "outputs",
+        "risk",
+        "requires_approval",
+        "retry",
+        "repeat_safe"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$"
+        },
+        "type": { "$ref": "#/$defs/step_type" },
+        "label": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 500 },
+        "params": { "type": "object" },
+        "inputs": {
+          "type": "array",
+          "maxItems": 32,
+          "items": { "type": "string", "minLength": 1, "maxLength": 260 }
+        },
+        "outputs": {
+          "type": "array",
+          "maxItems": 32,
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" }
+        },
+        "risk": {
+          "type": "string",
+          "enum": ["low", "medium", "high", "critical"]
+        },
+        "requires_approval": { "type": "boolean" },
+        "retry": { "type": "integer", "minimum": 0, "maximum": 5 },
+        "repeat_safe": { "type": "boolean" }
+      }
+    }
+  }
+}

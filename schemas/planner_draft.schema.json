@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://worklit.local/schemas/planner_draft.schema.json",
+  "title": "Worklit Planner Draft",
+  "description": "Strict schema for raw model-proposed workflow drafts. The model cannot supply risk, requires_approval, permissions, or metadata — code computes and enforces all of them.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "name",
+    "version",
+    "description",
+    "language",
+    "roles",
+    "allowed_domains",
+    "steps"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000
+    },
+    "language": {
+      "type": "string",
+      "enum": ["en", "hi"]
+    },
+    "roles": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-z][a-z0-9_]{0,39}$": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["description", "kind", "required"],
+          "properties": {
+            "description": { "type": "string", "minLength": 1, "maxLength": 240 },
+            "kind": { "type": "string", "enum": ["folder", "file"] },
+            "required": { "type": "boolean" },
+            "default_known_folder": {
+              "type": "string",
+              "enum": ["downloads", "documents", "desktop", "pictures", "home"]
+            }
+          }
+        }
+      }
+    },
+    "allowed_domains": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 32,
+      "items": {
+        "type": "string",
+        "pattern": "^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*|127\\.0\\.0\\.1)(:\\d{1,5})?$"
+      }
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "type", "params", "inputs", "outputs"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "scan_folder",
+              "find_files",
+              "read_snippet",
+              "check_rubric",
+              "classify",
+              "summarise",
+              "rename_copy",
+              "move",
+              "zip",
+              "write_report",
+              "browser_goto",
+              "browser_click",
+              "browser_fill",
+              "browser_upload",
+              "browser_download",
+              "browser_verify",
+              "approval",
+              "run_workflow"
+            ]
+          },
+          "label": { "type": "string", "maxLength": 120 },
+          "description": { "type": "string", "maxLength": 500 },
+          "params": { "type": "object" },
+          "inputs": {
+            "type": "array",
+            "maxItems": 32,
+            "items": { "type": "string", "minLength": 1, "maxLength": 260 }
+          },
+          "outputs": {
+            "type": "array",
+            "maxItems": 32,
+            "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" }
+          },
+          "retry": { "type": "integer", "minimum": 0, "maximum": 5 },
+          "repeat_safe": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}

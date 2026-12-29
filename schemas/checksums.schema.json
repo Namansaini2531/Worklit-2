@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://worklit.local/schemas/checksums.schema.json",
+  "title": "Kitbag Package Checksums",
+  "description": "SHA-256 digests for every file inside a .kitbag package (excluding checksums.json itself).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "algorithm", "files"],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "algorithm": { "const": "sha256" },
+    "files": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^(?!/)(?!.*\\.\\.)(?!.*\\\\)[a-zA-Z0-9._-]+(/[a-zA-Z0-9._-]+)*$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      }
+    }
+  }
+}
