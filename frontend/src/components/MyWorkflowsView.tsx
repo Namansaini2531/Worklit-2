@@ -1,31 +1,43 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Download, FileText, Pencil, Play, RotateCcw, Trash2, Upload } from "lucide-react";
-import type { Language, RunRecord, SavedWorkflowMeta } from "../types";
+import type { Language, RunRecord, SavedWorkflowMeta, StagedImportReview } from "../types";
+import { ImportReviewCard } from "./ImportReviewCard";
 
 interface MyWorkflowsViewProps {
   language: Language;
   workflows: SavedWorkflowMeta[];
   runs: RunRecord[];
+  allowedFolders: string[];
+  pendingImport: StagedImportReview | null;
   onEdit: (id: string) => Promise<void>;
   onRun: (id: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
   onViewLog: (runId: string) => Promise<void>;
   onUndoRun: (runId: string) => Promise<void>;
-  onPackageNotice: (action: "import" | "export", fileName?: string) => void;
+  onExport: (id: string) => Promise<void>;
+  onStageImport: (file: File) => Promise<void>;
+  onCommitImport: (bindings: Record<string, string>) => Promise<void>;
+  onCancelImport: () => Promise<void>;
 }
 
 export function MyWorkflowsView({
   language,
   workflows,
   runs,
+  allowedFolders,
+  pendingImport,
   onEdit,
   onRun,
   onDelete,
   onViewLog,
   onUndoRun,
-  onPackageNotice,
+  onExport,
+  onStageImport,
+  onCommitImport,
+  onCancelImport,
 }: MyWorkflowsViewProps) {
   const [dragging, setDragging] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const isHi = language === "hi";
 
   const latestRunFor = (workflowId: string): RunRecord | undefined =>
@@ -38,11 +50,21 @@ export function MyWorkflowsView({
           <h1 className="page-title">{isHi ? "मेरे वर्कफ़्लो" : "My workflows"}</h1>
           <p className="page-subtitle">
             {isHi
-              ? "सहेजे गए वर्कफ़्लो चलाएँ, संपादित करें, लॉग देखें या Undo करें।"
-              : "Run, edit, inspect logs, undo file changes, or delete saved workflows."}
+              ? "सहेजे गए वर्कफ़्लो चलाएँ, एक्सपोर्ट करें, लॉग देखें या Undo करें।"
+              : "Run, edit, export as .kitbag, inspect logs, undo file changes, or delete saved workflows."}
           </p>
         </div>
       </div>
+
+      {pendingImport && (
+        <ImportReviewCard
+          review={pendingImport}
+          language={language}
+          allowedFolders={allowedFolders}
+          onAccept={onCommitImport}
+          onCancel={onCancelImport}
+        />
+      )}
 
       <div
         className={`dropzone ${dragging ? "dragging" : ""}`}
@@ -55,18 +77,29 @@ export function MyWorkflowsView({
           e.preventDefault();
           setDragging(false);
           const file = e.dataTransfer.files?.[0];
-          onPackageNotice("import", file?.name);
+          if (file) void onStageImport(file);
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <Upload size={16} strokeWidth={1.6} />
           <span>
             {isHi
-              ? ".kitbag पैकेज आयात करने के लिए यहाँ छोड़ें (Phase 5 में पूर्ण सत्यापन जुड़ता है)"
-              : "Drop a .kitbag file here to import (checksum & permission prompt arrive in Phase 5)"}
+              ? ".kitbag पैकेज आयात करने के लिए यहाँ छोड़ें — चेकसम और अनुमति समीक्षा के बाद ही इंस्टॉल होगा"
+              : "Drop a .kitbag file here to verify checksums, schema, and review permissions before installing"}
           </span>
         </div>
-        <button type="button" className="btn btn-sm btn-quiet" onClick={() => onPackageNotice("import")}>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".kitbag"
+          hidden
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) void onStageImport(file);
+            e.target.value = "";
+          }}
+        />
+        <button type="button" className="btn btn-sm btn-quiet" onClick={() => fileInputRef.current?.click()}>
           {isHi ? "फ़ाइल चुनें" : "Choose .kitbag"}
         </button>
       </div>
@@ -103,7 +136,7 @@ export function MyWorkflowsView({
                     <Pencil size={13} strokeWidth={1.6} />
                     {isHi ? "संपादित करें" : "Edit"}
                   </button>
-                  <button type="button" className="btn btn-sm btn-quiet" onClick={() => onPackageNotice("export", `${wf.id}.kitbag`)}>
+                  <button type="button" className="btn btn-sm btn-quiet" onClick={() => void onExport(wf.id)}>
                     <Download size={13} strokeWidth={1.6} />
                     {isHi ? "एक्सपोर्ट" : "Export"}
                   </button>

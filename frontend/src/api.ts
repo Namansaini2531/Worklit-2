@@ -6,6 +6,7 @@ import type {
   RiskSummary,
   RunRecord,
   SavedWorkflowMeta,
+  StagedImportReview,
   TemplateSummary,
   Workflow,
   WorkflowDiff,
@@ -159,6 +160,62 @@ export const api = {
 
   clearLogs: () => request<{ cleared_files: number }>("/api/maintenance/clear-logs", { method: "POST" }),
   emptyTrash: () => request<{ removed_items: number }>("/api/maintenance/empty-trash", { method: "POST" }),
+
+  exportKitbag: async (workflowId: string): Promise<void> => {
+    const headers = new Headers();
+    if (TOKEN) headers.set("X-Worklit-Token", TOKEN);
+    const resp = await fetch(`/api/packages/export/${encodeURIComponent(workflowId)}`, { headers });
+    if (!resp.ok) {
+      let message = `Export failed (${resp.status})`;
+      try {
+        const data = await resp.json();
+        if (typeof data.detail === "string") message = data.detail;
+      } catch {
+        // fallback message
+      }
+      throw new Error(message);
+    }
+    const blob = await resp.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${workflowId}.kitbag`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
+
+  stageImportKitbag: async (file: File): Promise<StagedImportReview> => {
+    const form = new FormData();
+    form.append("file", file);
+    const headers = new Headers();
+    if (TOKEN) headers.set("X-Worklit-Token", TOKEN);
+    const resp = await fetch("/api/packages/import/stage", { method: "POST", headers, body: form });
+    if (!resp.ok) {
+      let message = `Import refused (${resp.status})`;
+      try {
+        const data = await resp.json();
+        if (typeof data.detail === "string") message = data.detail;
+      } catch {
+        // fallback message
+      }
+      throw new Error(message);
+    }
+    return resp.json() as Promise<StagedImportReview>;
+  },
+
+  commitImportKitbag: (stage_id: string, accepted: boolean, role_bindings: Record<string, string>) =>
+    request<{ installed: boolean; workflow: Workflow; risk_summary: RiskSummary }>("/api/packages/import/commit", {
+      method: "POST",
+      body: JSON.stringify({ stage_id, accepted, role_bindings }),
+    }),
+
+  cancelImportKitbag: (stage_id: string) =>
+    request<{ cancelled: boolean }>("/api/packages/import/cancel", {
+      method: "POST",
+      body: JSON.stringify({ stage_id }),
+    }),
 };
 
 export function openRunSocket(runId: string, onEvent: (ev: Record<string, unknown>) => void): WebSocket {

@@ -100,6 +100,11 @@ def is_password_like_field(target: str) -> bool:
     return bool(PASSWORD_FIELD_PATTERN.search(target))
 
 
+def contains_secret(value: str) -> bool:
+    """Return True if value matches any known API key, token, bearer, or password assignment pattern."""
+    return any(pattern.search(value) for pattern in _SECRET_VALUE_PATTERNS)
+
+
 def redact_text(value: str) -> str:
     """Mask known API keys, tokens, bearer values, and password assignments."""
     text = _CONTROL_CHARS_RE.sub(" ", value)

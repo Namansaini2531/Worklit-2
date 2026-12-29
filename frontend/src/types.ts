@@ -182,6 +182,26 @@ export interface CatalogueStepSpec {
   reversible: boolean;
 }
 
+export interface StagedImportReview {
+  stage_id: string;
+  manifest: {
+    id: string;
+    name: string;
+    version: string;
+    description: string;
+    author?: string;
+    created_at: string;
+  };
+  workflow: Workflow;
+  risk_summary: RiskSummary;
+  permissions: WorkflowPermissions;
+  roles: Record<string, RoleSpec>;
+  allowed_domains: string[];
+  files: string[];
+  suggested_bindings: Record<string, string>;
+  default_accept: false;
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant" | "system";

@@ -15,6 +15,7 @@ import type {
   ProviderStatus,
   RunRecord,
   SavedWorkflowMeta,
+  StagedImportReview,
   TemplateSummary,
   Workflow,
   WorkflowDiff,
@@ -45,6 +46,7 @@ export function App() {
   const [activeRun, setActiveRun] = useState<RunRecord | null>(null);
   const [logEntries, setLogEntries] = useState<JournalEntry[]>([]);
   const [planning, setPlanning] = useState(false);
+  const [pendingImport, setPendingImport] = useState<StagedImportReview | null>(null);
   const [banner, setBanner] = useState<{ kind: "info" | "error" | "success"; text: string } | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
 
@@ -348,13 +350,48 @@ export function App() {
     }
   };
 
-  const handlePackageNotice = (action: "import" | "export", fileName?: string) => {
-    flash(
-      "info",
-      action === "export"
-        ? `Export of ${fileName ?? "workflow.kitbag"} (zip + checksums) is implemented in Phase 5.`
-        : `Import of ${fileName ?? ".kitbag package"} (traversal check + checksum + permission prompt) is implemented in Phase 5.`
-    );
+  const handleExportWorkflow = async (id?: string) => {
+    const targetId = id ?? activeWorkflow?.id;
+    if (!targetId) return;
+    try {
+      await api.exportKitbag(targetId);
+      flash("success", `Exported ${targetId}.kitbag.`);
+    } catch (err) {
+      flash("error", err instanceof Error ? err.message : "Export failed.");
+    }
+  };
+
+  const handleStageImport = async (file: File) => {
+    try {
+      const review = await api.stageImportKitbag(file);
+      setPendingImport(review);
+      setNav("workflows");
+      flash("info", `Verified checksums for ${review.manifest.name}. Review permissions before installing.`);
+    } catch (err) {
+      flash("error", err instanceof Error ? err.message : "Package refused.");
+    }
+  };
+
+  const handleCommitImport = async (bindings: Record<string, string>) => {
+    if (!pendingImport) return;
+    try {
+      const res = await api.commitImportKitbag(pendingImport.stage_id, true, bindings);
+      setPendingImport(null);
+      setWorkflows((await api.listWorkflows()).workflows);
+      flash("success", `Installed ${res.workflow.name} v${res.workflow.version}.`);
+    } catch (err) {
+      flash("error", err instanceof Error ? err.message : "Install failed.");
+    }
+  };
+
+  const handleCancelImport = async () => {
+    if (!pendingImport) return;
+    try {
+      await api.cancelImportKitbag(pendingImport.stage_id);
+    } finally {
+      setPendingImport(null);
+      flash("info", "Import cancelled (no files installed).");
+    }
   };
 
   return (
@@ -407,7 +444,7 @@ export function App() {
             onApprove={handleApprove}
             onWatch={handleWatch}
             onUndo={() => handleUndo()}
-            onExportNotice={() => handlePackageNotice("export", activeWorkflow ? `${activeWorkflow.id}.kitbag` : undefined)}
+            onExportNotice={() => void handleExportWorkflow()}
             onManualEdit={handleManualEdit}
             onOpenRunLog={handleOpenRunLog}
           />
@@ -418,6 +455,8 @@ export function App() {
             language={settings.language}
             workflows={workflows}
             runs={runs}
+            allowedFolders={settings.allowed_folders}
+            pendingImport={pendingImport}
             onEdit={handleEditSaved}
             onRun={handleEditSaved}
             onDelete={async (id) => {
@@ -427,7 +466,10 @@ export function App() {
             }}
             onViewLog={handleOpenRunLog}
             onUndoRun={(runId) => handleUndo(runId)}
-            onPackageNotice={handlePackageNotice}
+            onExport={(id) => handleExportWorkflow(id)}
+            onStageImport={handleStageImport}
+            onCommitImport={handleCommitImport}
+            onCancelImport={handleCancelImport}
           />
         )}
 

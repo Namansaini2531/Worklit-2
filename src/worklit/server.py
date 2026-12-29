@@ -5,12 +5,14 @@ from __future__ import annotations
 import asyncio
 import html
 import shutil
+import uuid
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect, status
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect, status
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.background import BackgroundTask
 
 from .auth import allowed_origins_for_port, generate_launch_token, is_origin_allowed, verify_token
 from .catalogue import compute_risk_summary, export_catalogue_metadata, validate_and_compile_workflow
@@ -34,6 +36,14 @@ from .models import (
     SecretViolationError,
     WorkflowNotFoundError,
     WorklitError,
+)
+from .packager import (
+    MAX_TOTAL_BYTES,
+    PackageError,
+    cancel_import_stage,
+    commit_import_kitbag,
+    export_kitbag,
+    stage_import_kitbag,
 )
 from .planner import describe_workflow_plain, draft_workflow, edit_workflow_with_model
 from .runner import RunManager
@@ -352,6 +362,77 @@ def create_app(
                 "message_en": exc.message_en,
                 "message_hi": exc.message_hi,
             }
+
+    # --- .kitbag export & two-stage verified import ---
+
+    @app.get("/api/packages/export/{workflow_id}", dependencies=[Depends(require_token)])
+    def api_export_package(workflow_id: str) -> FileResponse:
+        try:
+            wf = store.load(workflow_id)
+            out_file = paths.temp / f"export-{uuid.uuid4().hex[:8]}-{wf['id']}.kitbag"
+            export_kitbag(wf, out_file)
+        except WorkflowNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except (PackageError, SchemaValidationError, SecretViolationError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        def _cleanup() -> None:
+            out_file.unlink(missing_ok=True)
+
+        return FileResponse(
+            path=str(out_file),
+            media_type="application/zip",
+            filename=f"{wf['id']}.kitbag",
+            background=BackgroundTask(_cleanup),
+        )
+
+    @app.post("/api/packages/import/stage", dependencies=[Depends(require_token)])
+    async def api_stage_import(file: UploadFile = File(...)) -> dict[str, Any]:
+        filename = (file.filename or "").lower()
+        if not filename.endswith(".kitbag"):
+            raise HTTPException(status_code=422, detail="Only .kitbag package files are accepted.")
+        tmp_upload = paths.temp / f"upload-{uuid.uuid4().hex[:10]}.kitbag"
+        total = 0
+        try:
+            with tmp_upload.open("wb") as fh:
+                while chunk := await file.read(65536):
+                    total += len(chunk)
+                    if total > MAX_TOTAL_BYTES:
+                        raise PackageError("Uploaded .kitbag archive exceeds maximum allowed size.")
+                    fh.write(chunk)
+            staged = stage_import_kitbag(tmp_upload, paths)
+            allowed = list(db.get_setting("allowed_folders", []))
+            return staged.to_review_dict(allowed_folders=allowed)
+        except (PackageError, SchemaValidationError, SecretViolationError, WorklitError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        finally:
+            tmp_upload.unlink(missing_ok=True)
+
+    @app.post("/api/packages/import/commit", dependencies=[Depends(require_token)])
+    def api_commit_import(payload: dict[str, Any]) -> dict[str, Any]:
+        stage_id = str(payload.get("stage_id", ""))
+        accepted = bool(payload.get("accepted", False))
+        bindings = payload.get("role_bindings")
+        try:
+            saved = commit_import_kitbag(
+                stage_id,
+                paths,
+                db,
+                accepted=accepted,
+                role_bindings=bindings if isinstance(bindings, dict) else None,
+            )
+        except PackageError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {"installed": True, "workflow": saved, "risk_summary": compute_risk_summary(saved)}
+
+    @app.post("/api/packages/import/cancel", dependencies=[Depends(require_token)])
+    def api_cancel_import(payload: dict[str, Any]) -> dict[str, Any]:
+        stage_id = str(payload.get("stage_id", ""))
+        try:
+            cancel_import_stage(stage_id, paths)
+        except PackageError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return {"cancelled": True}
 
     # --- Maintenance ---
 
