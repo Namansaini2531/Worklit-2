@@ -73,3 +73,40 @@ class JournalError(WorklitError):
 
 class UndoConflictError(WorklitError):
     """Raised when undo refuses to overwrite or remove a modified file."""
+
+
+class CredentialStoreError(WorklitError):
+    """Raised when Windows Credential Manager / keyring is unavailable or fails."""
+
+
+class ModelError(WorklitError):
+    """Base error for AI provider failures with plain-language EN/HI messages."""
+
+    def __init__(self, message_en: str, message_hi: str | None = None) -> None:
+        super().__init__(message_en)
+        self.message_en = message_en
+        self.message_hi = message_hi or message_en
+
+
+class ModelOfflineError(ModelError):
+    """Raised when the AI provider endpoint cannot be reached or times out."""
+
+
+class MissingApiKeyError(ModelError):
+    """Raised when a cloud provider has no API key saved in Credential Manager."""
+
+
+class ModelRateLimitError(ModelError):
+    """Raised when an AI provider returns HTTP 429 / rate limit exceeded."""
+
+
+class ModelResponseError(ModelError):
+    """Raised when a model returns invalid JSON or fails schema validation after repair."""
+
+
+class LocalOnlyViolationError(ModelError):
+    """Raised when local-only mode blocks a non-loopback or cloud model provider."""
+
+
+class WorkflowNotFoundError(WorklitError):
+    """Raised when a saved workflow ID does not exist."""
