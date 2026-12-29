@@ -17,8 +17,10 @@ from starlette.background import BackgroundTask
 from .auth import allowed_origins_for_port, generate_launch_token, is_origin_allowed, verify_token
 from .catalogue import compute_risk_summary, export_catalogue_metadata, validate_and_compile_workflow
 from .config import APP_NAME, APP_VERSION, DEFAULT_HOST, DEFAULT_PORT, ENGINE_NAME, WorklitPaths, get_project_root
+from .context import collect_system_profile, index_allowed_folders, rank_folder_candidates
 from .credentials import ALLOWED_PROVIDERS, CredentialStore
 from .db import WorklitDB
+from .demo_data import generate_demo_workspace
 from .editor import apply_manual_edit
 from .journal import RunJournal, format_log_lines
 from .model_adapter import (
@@ -433,6 +435,57 @@ def create_app(
         except PackageError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         return {"cancelled": True}
+
+    # --- Context discovery, dynamic folder resolution, and synthetic demo data ---
+
+    @app.get("/api/context/profile", dependencies=[Depends(require_token)])
+    def api_context_profile() -> dict[str, Any]:
+        return collect_system_profile()
+
+    @app.post("/api/context/index", dependencies=[Depends(require_token)])
+    def api_context_index(payload: dict[str, Any]) -> dict[str, Any]:
+        folders = payload.get("allowed_folders")
+        if folders is None:
+            folders = db.get_setting("allowed_folders", [])
+        try:
+            items = index_allowed_folders(folders)
+        except SandboxError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {"count": len(items), "files": items}
+
+    @app.post("/api/context/resolve-folder", dependencies=[Depends(require_token)])
+    def api_resolve_folder(payload: dict[str, Any]) -> dict[str, Any]:
+        folders = payload.get("allowed_folders")
+        if folders is None:
+            folders = db.get_setting("allowed_folders", [])
+        role_name = str(payload.get("role_name", "lab_folder"))
+        hints = payload.get("hints") if isinstance(payload.get("hints"), list) else []
+        exts = payload.get("extensions") if isinstance(payload.get("extensions"), list) else None
+        try:
+            return rank_folder_candidates(
+                folders,
+                role_name=role_name,
+                hints=[str(h) for h in hints],
+                expected_extensions=[str(e) for e in exts] if exts else None,
+            )
+        except SandboxError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.post("/api/demo/generate", dependencies=[Depends(require_token)])
+    def api_generate_demo(payload: dict[str, Any]) -> dict[str, Any]:
+        target_dir = str(payload.get("target_dir", "")).strip()
+        if not target_dir:
+            raise HTTPException(status_code=422, detail="Provide 'target_dir'.")
+        allowed = list(db.get_setting("allowed_folders", []))
+        renamed = bool(payload.get("renamed_lab_folder", False))
+        try:
+            return generate_demo_workspace(
+                target_dir,
+                allowed_roots=allowed if allowed else None,
+                renamed_lab_folder=renamed,
+            )
+        except SandboxError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     # --- Maintenance ---
 

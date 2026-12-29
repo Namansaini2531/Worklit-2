@@ -12,8 +12,10 @@ from typing import Any, Callable
 
 from .catalogue import validate_and_compile_workflow
 from .config import WorklitPaths
+from .context import read_document_snippet
 from .db import WorklitDB
 from .fs_ops import SandboxedFileOps, sha256_file
+from .injection_guard import scan_untrusted_text
 from .journal import RunJournal, format_log_lines, utc_now_iso
 from .model_adapter import ModelAdapter
 from .models import ModelError, SandboxError, SensitiveFileError, WorklitError
@@ -485,26 +487,35 @@ class RunManager:
 
         if stype == "read_snippet":
             target = sandbox.resolve_role_ref(params["path"], reject_sensitive=True)
-            snippets: list[dict[str, str]] = []
+            snippets: list[dict[str, Any]] = []
+            flagged_count = 0
             max_chars = int(params.get("max_chars", 1200))
+            candidates: list[Path] = []
             if target.is_file():
-                text = target.read_text(encoding="utf-8", errors="replace")[:max_chars]
-                snippets.append({"name": target.name, "untrusted_text": text})
+                candidates.append(target)
             elif target.is_dir():
-                for p in list(target.iterdir())[:10]:
-                    if p.is_file() and not is_sensitive_filename(p) and p.suffix.lower() in {".txt", ".md"}:
-                        snippets.append({"name": p.name, "untrusted_text": p.read_text(encoding="utf-8", errors="replace")[:max_chars]})
+                candidates = [
+                    p
+                    for p in list(target.iterdir())[:15]
+                    if p.is_file() and not is_sensitive_filename(p) and p.suffix.lower() in {".txt", ".md", ".py", ".pdf", ".docx", ".pptx"}
+                ]
+            for p in candidates:
+                raw_text = read_document_snippet(p, max_chars=max_chars)
+                scan = scan_untrusted_text(raw_text, source=p.name, journal=journal, step_id=sid, step_type=stype)
+                if scan.flagged:
+                    flagged_count += 1
+                snippets.append({"name": p.name, "untrusted_text": scan.isolated_text, "injection_flagged": scan.flagged})
             record.outputs[sid] = snippets
             journal.record(
                 phase="info",
                 action="read_snippet",
                 status="ok",
-                reason="Read bounded preview as untrusted data (not logged).",
-                message_en=f"Read preview metadata for {len(snippets)} item(s) as untrusted data.",
-                message_hi=f"{len(snippets)} फ़ाइलों का प्रीव्यू अविश्वसनीय डेटा के रूप में पढ़ा गया।",
+                reason="Read bounded preview as untrusted data (contents never logged).",
+                message_en=f"Read preview for {len(snippets)} item(s) as untrusted data ({flagged_count} flagged).",
+                message_hi=f"{len(snippets)} फ़ाइलों का प्रीव्यू अविश्वसनीय डेटा के रूप में पढ़ा गया ({flagged_count} संदिग्ध)।",
                 step_id=sid,
                 step_type=stype,
-                meta={"item_count": len(snippets)},
+                meta={"item_count": len(snippets), "injection_flagged": flagged_count},
             )
             return
 
