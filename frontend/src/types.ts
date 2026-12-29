@@ -98,11 +98,29 @@ export interface TemplateSummary {
   id: string;
   name: string;
   version: string;
+  category?: string;
   description: string;
   roles: Record<string, RoleSpec>;
   permissions: WorkflowPermissions;
   allowed_domains: string[];
   risk_summary: RiskSummary;
+}
+
+export interface SystemProfile {
+  os: string;
+  os_version: string;
+  windows_release: string;
+  architecture: string;
+  ram_total_gb: number;
+  ram_available_gb: number;
+  browsers: Array<{ name: string; path: string }>;
+  apps: string[];
+  known_folders: Record<string, { path: string; exists: boolean; onedrive_redirected: boolean }>;
+  model_profile: {
+    tier: string;
+    suggested_local_model: string;
+    recommendation: string;
+  };
 }
 
 export interface PendingApproval {

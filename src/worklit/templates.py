@@ -1,4 +1,4 @@
-"""Two ready-to-run bundled templates so Worklit works without an API key or on rate limits."""
+"""Bundled local templates & Gallery workflows so Worklit works cleanly without an API key."""
 
 from __future__ import annotations
 
@@ -6,6 +6,13 @@ import copy
 from typing import Any
 
 from .catalogue import compute_risk_summary, validate_and_compile_workflow
+
+_TEMPLATE_CATEGORIES: dict[str, str] = {
+    "submission_assistant": "submission",
+    "study_folder_organizer": "organization",
+    "organizer_to_submission": "chained",
+    "notes_to_flashcards": "study",
+}
 
 _RAW_TEMPLATES: dict[str, dict[str, Any]] = {
     "submission_assistant": {
@@ -307,6 +314,147 @@ _RAW_TEMPLATES: dict[str, dict[str, Any]] = {
             },
         ],
     },
+    "organizer_to_submission": {
+        "schema_version": "1.0",
+        "id": "organizer_to_submission",
+        "name": "Organizer → Submission Chain",
+        "version": "1.0.0",
+        "description": (
+            "Chain two saved workflows in one audited run: organize messy study files first, "
+            "then pass the organizer output folder directly into Submission Assistant."
+        ),
+        "language": "en",
+        "roles": {
+            "source_folder": {
+                "description": "Raw messy folder to organize first",
+                "kind": "folder",
+                "required": True,
+                "default_known_folder": "downloads",
+            },
+            "organized_folder": {
+                "description": "Organizer output folder (feeds into Submission Assistant lab_folder)",
+                "kind": "folder",
+                "required": True,
+                "default_known_folder": "documents",
+            },
+            "staging_folder": {
+                "description": "Staging folder for renamed submission copies",
+                "kind": "folder",
+                "required": True,
+                "default_known_folder": "documents",
+            },
+            "output_folder": {
+                "description": "Final destination for submission bundle and report",
+                "kind": "folder",
+                "required": True,
+                "default_known_folder": "documents",
+            },
+        },
+        "allowed_domains": [],
+        "steps": [
+            {
+                "id": "chain_organizer",
+                "type": "run_workflow",
+                "label": "Run Study Folder Organizer into organized_folder",
+                "params": {
+                    "workflow_id": "study_folder_organizer",
+                    "role_inputs": {
+                        "source_folder": "{source_folder}",
+                        "output_folder": "{organized_folder}",
+                    },
+                },
+                "inputs": ["{source_folder}"],
+                "outputs": ["organized_done"],
+            },
+            {
+                "id": "chain_submission",
+                "type": "run_workflow",
+                "label": "Feed organized_folder into Submission Assistant",
+                "params": {
+                    "workflow_id": "submission_assistant",
+                    "role_inputs": {
+                        "lab_folder": "{organized_folder}",
+                        "staging_folder": "{staging_folder}",
+                        "output_folder": "{output_folder}",
+                    },
+                },
+                "inputs": ["step:chain_organizer.organized_done"],
+                "outputs": ["submission_done"],
+            },
+        ],
+    },
+    "notes_to_flashcards": {
+        "schema_version": "1.0",
+        "id": "notes_to_flashcards",
+        "name": "Notes to Flashcards",
+        "version": "1.0.0",
+        "description": (
+            "Scan lecture notes, read bounded previews as untrusted data, summarise concise Q/A "
+            "study cards with your configured model, and save flashcards_report.md."
+        ),
+        "language": "en",
+        "roles": {
+            "notes_folder": {
+                "description": "Folder containing lecture notes (.txt, .md, .pdf, .docx)",
+                "kind": "folder",
+                "required": True,
+                "default_known_folder": "documents",
+            },
+            "output_folder": {
+                "description": "Destination folder for generated flashcard notes",
+                "kind": "folder",
+                "required": True,
+                "default_known_folder": "documents",
+            },
+        },
+        "allowed_domains": [],
+        "steps": [
+            {
+                "id": "find_notes",
+                "type": "find_files",
+                "label": "Find note files inside notes_folder",
+                "params": {
+                    "folder": "{notes_folder}",
+                    "extensions": [".txt", ".md", ".pdf", ".docx"],
+                },
+                "inputs": ["{notes_folder}"],
+                "outputs": ["note_files"],
+            },
+            {
+                "id": "read_notes",
+                "type": "read_snippet",
+                "label": "Read note previews strictly as untrusted data",
+                "params": {"path": "{notes_folder}", "max_chars": 1500},
+                "inputs": ["step:find_notes.note_files"],
+                "outputs": ["note_snippets"],
+            },
+            {
+                "id": "summarise_cards",
+                "type": "summarise",
+                "label": "Generate concise Q/A study bullets from untrusted note text",
+                "params": {
+                    "max_sentences": 8,
+                    "language": "en",
+                    "instruction": "Produce concise question/answer study bullets strictly from the wrapped untrusted notes.",
+                },
+                "inputs": ["step:read_notes.note_snippets"],
+                "outputs": ["flashcards"],
+            },
+            {
+                "id": "write_cards",
+                "type": "write_report",
+                "label": "Write flashcards_report.md",
+                "params": {
+                    "dst_path": "{output_folder}/flashcards_report.md",
+                    "format": "md",
+                    "title": "Study Flashcards",
+                    "language": "en",
+                },
+                "inputs": ["step:summarise_cards.flashcards"],
+                "outputs": ["flashcard_file"],
+            },
+        ],
+    },
 }
 
 
@@ -322,7 +470,7 @@ def get_template(template_id: str) -> dict[str, Any]:
 
 
 def list_templates() -> list[dict[str, Any]]:
-    """Return metadata summaries and compiled risk info for all bundled templates."""
+    """Return metadata summaries, categories, and compiled risk info for all bundled templates."""
     items: list[dict[str, Any]] = []
     for tid in _RAW_TEMPLATES:
         wf = get_template(tid)
@@ -331,6 +479,7 @@ def list_templates() -> list[dict[str, Any]]:
                 "id": wf["id"],
                 "name": wf["name"],
                 "version": wf["version"],
+                "category": _TEMPLATE_CATEGORIES.get(tid, "general"),
                 "description": wf["description"],
                 "roles": wf["roles"],
                 "permissions": wf["permissions"],

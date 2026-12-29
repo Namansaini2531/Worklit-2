@@ -18,10 +18,14 @@ from .fs_ops import SandboxedFileOps, sha256_file
 from .injection_guard import scan_untrusted_text
 from .journal import RunJournal, format_log_lines, utc_now_iso
 from .model_adapter import ModelAdapter
-from .models import ModelError, SandboxError, SensitiveFileError, WorklitError
+from .models import ModelError, SandboxError, SensitiveFileError, WorkflowNotFoundError, WorklitError
 from .sandbox import PathSandbox, validate_segment_name
 from .security import is_sensitive_filename, redact_text
+from .templates import get_template
 from .undo import UndoSummary, undo_run
+from .workflow_store import WorkflowStore
+
+MAX_CHAIN_DEPTH = 3
 
 EventCallback = Callable[[dict[str, Any]], None]
 
@@ -100,9 +104,10 @@ class RunRecord:
 class RunManager:
     """Manages active and historical runs, approval waits, WebSocket broadcasts, and undo."""
 
-    def __init__(self, paths: WorklitPaths, db: WorklitDB) -> None:
+    def __init__(self, paths: WorklitPaths, db: WorklitDB, store: WorkflowStore | None = None) -> None:
         self.paths = paths.ensure_dirs()
         self.db = db
+        self.store = store or WorkflowStore(self.paths, db)
         self.runs: dict[str, RunRecord] = {}
         self._journals: dict[str, RunJournal] = {}
         self._sandboxes: dict[str, PathSandbox] = {}
@@ -692,13 +697,112 @@ class RunManager:
             return
 
         if stype == "run_workflow":
-            journal.record(
-                phase="skipped",
-                action="chain_deferred",
-                status="skipped",
-                reason="Workflow chaining executes in Phase 7.",
-                message_en=f"Chained workflow '{params['workflow_id']}' queued (full chaining lands in Phase 7).",
-                message_hi=f"श्रृंखलाबद्ध वर्कफ़्लो '{params['workflow_id']}' कतार में है।",
-                step_id=sid,
-                step_type=stype,
+            self._execute_chained_workflow(
+                record=record,
+                step=step,
+                parent_sandbox=sandbox,
+                ops=ops,
+                journal=journal,
+                model_adapter=model_adapter,
+                roll_no=roll_no,
+                depth=1,
+                active_chain={record.workflow_id},
             )
+            return
+
+    def _load_child_workflow(self, child_id: str) -> dict[str, Any]:
+        try:
+            return self.store.load(child_id)
+        except WorkflowNotFoundError:
+            try:
+                return get_template(child_id)
+            except KeyError as exc:
+                raise WorklitError(f"Chained workflow not found: {child_id!r}") from exc
+
+    def _execute_chained_workflow(
+        self,
+        *,
+        record: RunRecord,
+        step: dict[str, Any],
+        parent_sandbox: PathSandbox,
+        ops: SandboxedFileOps,
+        journal: RunJournal,
+        model_adapter: ModelAdapter | None,
+        roll_no: str,
+        depth: int,
+        active_chain: set[str],
+    ) -> None:
+        params = step["params"]
+        sid = step["id"]
+        child_id = params["workflow_id"]
+        if depth > MAX_CHAIN_DEPTH:
+            raise WorklitError(f"Workflow chain depth limit ({MAX_CHAIN_DEPTH}) exceeded at '{child_id}'.")
+        if child_id in active_chain:
+            raise WorklitError(f"Workflow chain cycle detected involving '{child_id}'.")
+
+        child_wf = self._load_child_workflow(child_id)
+        role_inputs: dict[str, str] = params.get("role_inputs", {})
+        child_bindings: dict[str, Path] = {}
+        for child_role, role_spec in child_wf["roles"].items():
+            if child_role in role_inputs:
+                ref = role_inputs[child_role]
+                resolved = parent_sandbox.resolve_role_ref(ref)
+                child_bindings[child_role] = resolved
+            elif child_role in parent_sandbox.roles:
+                child_bindings[child_role] = parent_sandbox.roles[child_role]
+            elif role_spec.get("required"):
+                raise SandboxError(
+                    f"Chained workflow '{child_id}' missing mapped input for required role '{{{child_role}}}'."
+                )
+
+        # Child runs strictly inside the parent's allowed_roots (cannot widen filesystem access).
+        child_sandbox = PathSandbox(list(parent_sandbox.allowed_roots), role_bindings=child_bindings)
+        journal.record(
+            phase="info",
+            action="chain_started",
+            status="ok",
+            reason=f"Starting chained workflow '{child_id}' at depth {depth}.",
+            message_en=f"Chaining workflow '{child_wf['name']}' (depth {depth}) inside parent sandbox.",
+            message_hi=f"पैरेंट सैंडबॉक्स के भीतर वर्कफ़्लो '{child_wf['name']}' (गहराई {depth}) चलाया जा रहा है।",
+            step_id=sid,
+            step_type="run_workflow",
+            meta={"child_workflow_id": child_id, "depth": depth},
+        )
+
+        next_chain = set(active_chain) | {child_id}
+        for cstep in child_wf["steps"]:
+            if cstep["type"] == "run_workflow":
+                self._execute_chained_workflow(
+                    record=record,
+                    step=cstep,
+                    parent_sandbox=child_sandbox,
+                    ops=ops,
+                    journal=journal,
+                    model_adapter=model_adapter,
+                    roll_no=roll_no,
+                    depth=depth + 1,
+                    active_chain=next_chain,
+                )
+            else:
+                self._execute_single_step(
+                    record,
+                    cstep,
+                    child_sandbox,
+                    ops,
+                    journal,
+                    model_adapter=model_adapter,
+                    roll_no=roll_no,
+                )
+
+        record.outputs[sid] = {"child_workflow_id": child_id, "completed": True}
+        journal.record(
+            phase="info",
+            action="chain_completed",
+            status="ok",
+            reason=f"Chained workflow '{child_id}' finished.",
+            message_en=f"Finished chained workflow '{child_wf['name']}'.",
+            message_hi=f"श्रृंखलाबद्ध वर्कफ़्लो '{child_wf['name']}' पूरा हुआ।",
+            step_id=sid,
+            step_type="run_workflow",
+            meta={"child_workflow_id": child_id},
+        )

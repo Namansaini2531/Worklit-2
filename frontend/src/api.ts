@@ -7,6 +7,7 @@ import type {
   RunRecord,
   SavedWorkflowMeta,
   StagedImportReview,
+  SystemProfile,
   TemplateSummary,
   Workflow,
   WorkflowDiff,
@@ -216,6 +217,13 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ stage_id }),
     }),
+
+  getSystemProfile: () => request<SystemProfile>("/api/context/profile"),
+  generateDemoData: (target_dir: string, renamed_lab_folder: boolean) =>
+    request<{ root: string; lab_folder: string; study_folder: string; created_files: string[] }>(
+      "/api/demo/generate",
+      { method: "POST", body: JSON.stringify({ target_dir, renamed_lab_folder }) }
+    ),
 };
 
 export function openRunSocket(runId: string, onEvent: (ev: Record<string, unknown>) => void): WebSocket {

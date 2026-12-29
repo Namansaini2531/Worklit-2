@@ -133,7 +133,7 @@ def test_phase2_api_endpoints_never_leak_keys(tmp_path: Path) -> None:
     # Templates work with no key.
     tpls = client.get("/api/templates", headers=headers)
     assert tpls.status_code == 200
-    assert {t["id"] for t in tpls.json()["templates"]} == {"submission_assistant", "study_folder_organizer"}
+    assert {"submission_assistant", "study_folder_organizer"} <= {t["id"] for t in tpls.json()["templates"]}
 
     # Save key -> never echoed back in response or status endpoint.
     secret_val = "sk-synthetic-secret-99999999"

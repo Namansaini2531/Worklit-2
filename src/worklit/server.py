@@ -78,7 +78,7 @@ def create_app(
     db = WorklitDB(paths.db_path)
     cred_store = credentials or CredentialStore()
     store = WorkflowStore(paths, db)
-    runner = RunManager(paths, db)
+    runner = RunManager(paths, db, store=store)
     token = launch_token or generate_launch_token()
     allowed_origins = allowed_origins_for_port(port, extra_origins=extra_origins)
     dist_dir = Path(frontend_dist) if frontend_dist is not None else (get_project_root() / "frontend" / "dist")

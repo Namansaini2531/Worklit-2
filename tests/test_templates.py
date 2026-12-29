@@ -42,7 +42,18 @@ def test_study_folder_organizer_template_valid_and_safe() -> None:
     assert summary["uses_browser"] is False
 
 
-def test_list_templates_returns_two_templates() -> None:
+def test_list_templates_returns_four_templates() -> None:
     tpls = list_templates()
-    assert len(tpls) == 2
-    assert {t["id"] for t in tpls} == {"submission_assistant", "study_folder_organizer"}
+    assert len(tpls) == 4
+    assert {t["id"] for t in tpls} == {
+        "submission_assistant",
+        "study_folder_organizer",
+        "organizer_to_submission",
+        "notes_to_flashcards",
+    }
+    by_id = {t["id"]: t for t in tpls}
+    assert by_id["organizer_to_submission"]["category"] == "chained"
+    assert by_id["organizer_to_submission"]["permissions"]["chain_workflows"] == [
+        "study_folder_organizer",
+        "submission_assistant",
+    ]

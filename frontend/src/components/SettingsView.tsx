@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import type { AppSettings, BrowserMode, Language, ProviderStatus } from "../types";
+import type { AppSettings, BrowserMode, Language, ProviderStatus, SystemProfile } from "../types";
 
 interface SettingsViewProps {
   settings: AppSettings;
   providers: ProviderStatus[];
+  systemProfile: SystemProfile | null;
   onSaveSettings: (patch: Partial<AppSettings>) => Promise<void>;
   onSaveKey: (provider: string, apiKey: string) => Promise<void>;
   onTestConnection: (provider: string, model: string, baseUrl: string) => Promise<string>;
+  onGenerateDemo: (targetDir: string, renamedLab: boolean) => Promise<void>;
   onClearLogs: () => Promise<void>;
   onEmptyTrash: () => Promise<void>;
 }
@@ -23,14 +25,18 @@ const PROVIDER_LABELS: Record<string, string> = {
 export function SettingsView({
   settings,
   providers,
+  systemProfile,
   onSaveSettings,
   onSaveKey,
   onTestConnection,
+  onGenerateDemo,
   onClearLogs,
   onEmptyTrash,
 }: SettingsViewProps) {
   const [apiKeyInput, setApiKeyInput] = useState("");
   const [folderInput, setFolderInput] = useState("");
+  const [demoFolderInput, setDemoFolderInput] = useState("");
+  const [renamedDemo, setRenamedDemo] = useState(false);
   const [testResult, setTestResult] = useState<string | null>(null);
   const isHi = settings.language === "hi";
   const currentProvider = providers.find((p) => p.provider === settings.provider);
@@ -240,6 +246,85 @@ export function SettingsView({
               onChange={(e) => void onSaveSettings({ local_only: e.target.checked })}
               aria-label="Local-only mode"
             />
+          </div>
+        </section>
+
+        <section className="settings-section">
+          <h2>{isHi ? "सिस्टम प्रोफ़ाइल और डेमो डेटा" : "System profile and demo workspace"}</h2>
+          {systemProfile ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 12 }}>
+              <div className="mono">
+                {systemProfile.os} {systemProfile.windows_release} · {systemProfile.architecture} ·{" "}
+                {systemProfile.ram_total_gb} GB RAM ({systemProfile.ram_available_gb} GB free)
+              </div>
+              <div className="muted">
+                Browsers: {systemProfile.browsers.map((b) => b.name).join(", ") || "none detected"} · Apps:{" "}
+                {systemProfile.apps.join(", ") || "none detected"}
+              </div>
+              <div className="diff-box" style={{ marginTop: 0 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+                  <span>
+                    Suggested local model: <strong className="mono">{systemProfile.model_profile.suggested_local_model}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-quiet"
+                    onClick={() =>
+                      void onSaveSettings({
+                        model: systemProfile.model_profile.suggested_local_model,
+                      })
+                    }
+                  >
+                    {isHi ? "यह मॉडल चुनें" : "Use suggested model"}
+                  </button>
+                </div>
+                <div className="muted" style={{ marginTop: 4 }}>{systemProfile.model_profile.recommendation}</div>
+              </div>
+              <div className="folder-chip-list">
+                {Object.entries(systemProfile.known_folders).map(([role, info]) => (
+                  <div className="folder-chip mono" key={role}>
+                    <span>{`{${role}}`} → {info.path}</span>
+                    {info.onedrive_redirected && <span className="badge">OneDrive</span>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="muted" style={{ fontSize: 12 }}>System profile unavailable.</div>
+          )}
+
+          <div className="field" style={{ marginTop: 6 }}>
+            <label>{isHi ? "सिंथेटिक डेमो फ़ाइलें बनाएँ" : "Generate synthetic demo workspace"}</label>
+            <div className="input-row">
+              <input
+                className="input mono"
+                placeholder={settings.allowed_folders[0] || "Target folder inside allowed folders"}
+                value={demoFolderInput}
+                onChange={(e) => setDemoFolderInput(e.target.value)}
+              />
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  const target = demoFolderInput.trim() || settings.allowed_folders[0] || "";
+                  if (target) void onGenerateDemo(target, renamedDemo);
+                }}
+              >
+                {isHi ? "डेमो डेटा बनाएँ" : "Generate demo"}
+              </button>
+            </div>
+            <label style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 400 }}>
+              <input
+                type="checkbox"
+                checked={renamedDemo}
+                onChange={(e) => setRenamedDemo(e.target.checked)}
+              />
+              <span>
+                {isHi
+                  ? "बदले हुए नाम वाला लैब फ़ोल्डर बनाएँ (रैंडम लेआउट डेमो)"
+                  : "Create renamed lab folder (CS2027_Lab_Submissions_Renamed)"}
+              </span>
+            </label>
           </div>
         </section>
 

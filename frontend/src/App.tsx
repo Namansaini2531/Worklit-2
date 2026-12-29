@@ -16,6 +16,7 @@ import type {
   RunRecord,
   SavedWorkflowMeta,
   StagedImportReview,
+  SystemProfile,
   TemplateSummary,
   Workflow,
   WorkflowDiff,
@@ -47,6 +48,7 @@ export function App() {
   const [logEntries, setLogEntries] = useState<JournalEntry[]>([]);
   const [planning, setPlanning] = useState(false);
   const [pendingImport, setPendingImport] = useState<StagedImportReview | null>(null);
+  const [systemProfile, setSystemProfile] = useState<SystemProfile | null>(null);
   const [banner, setBanner] = useState<{ kind: "info" | "error" | "success"; text: string } | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
 
@@ -56,13 +58,14 @@ export function App() {
 
   const refreshAll = async () => {
     try {
-      const [s, p, c, t, w, r] = await Promise.all([
+      const [s, p, c, t, w, r, prof] = await Promise.all([
         api.getSettings(),
         api.providerStatus(),
         api.catalogue(),
         api.templates(),
         api.listWorkflows(),
         api.listRuns(),
+        api.getSystemProfile(),
       ]);
       setSettings(s);
       setProviders(p.providers);
@@ -70,6 +73,7 @@ export function App() {
       setTemplates(t.templates);
       setWorkflows(w.workflows);
       setRuns(r.runs);
+      setSystemProfile(prof);
     } catch (err) {
       flash("error", err instanceof Error ? err.message : "Failed to connect to local Worklit server.");
     }
@@ -482,6 +486,7 @@ export function App() {
               setWorkflows((await api.listWorkflows()).workflows);
               flash("success", `Installed ${res.workflow.name} into My workflows.`);
             }}
+            onPreview={handleLoadTemplate}
           />
         )}
 
@@ -489,6 +494,7 @@ export function App() {
           <SettingsView
             settings={settings}
             providers={providers}
+            systemProfile={systemProfile}
             onSaveSettings={handleSaveSettings}
             onSaveKey={async (provider, apiKey) => {
               try {
@@ -502,6 +508,14 @@ export function App() {
             onTestConnection={async (provider, model, baseUrl) => {
               const res = await api.testProvider({ provider, model, base_url: baseUrl || undefined });
               return settings.language === "hi" ? res.message_hi : res.message_en;
+            }}
+            onGenerateDemo={async (targetDir, renamed) => {
+              try {
+                const res = await api.generateDemoData(targetDir, renamed);
+                flash("success", `Created ${res.created_files.length} synthetic demo file(s) in ${res.root}.`);
+              } catch (err) {
+                flash("error", err instanceof Error ? err.message : "Demo generation refused.");
+              }
             }}
             onClearLogs={async () => {
               const res = await api.clearLogs();
