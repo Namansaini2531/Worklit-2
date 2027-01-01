@@ -719,6 +719,8 @@ textarea:focus-visible {
 .input,
 .select {
   height: 36px;
+  min-width: 0;
+  max-width: 100%;
   padding: 0 12px;
   border-radius: var(--radius-control);
   border: 1px solid var(--border-strong);
@@ -726,14 +728,28 @@ textarea:focus-visible {
   color: var(--ink);
 }
 
+.select {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .input-row {
   display: flex;
   gap: 8px;
   align-items: center;
+  min-width: 0;
+  max-width: 100%;
 }
 
-.input-row .input {
-  flex: 1;
+.input-row .input,
+.input-row .select {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.input-row .btn {
+  flex-shrink: 0;
+  height: 36px;
 }
 
 .settings-grid {

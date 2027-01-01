@@ -226,7 +226,6 @@ export function SettingsView({
               {availableModels.length > 0 ? (
                 <select
                   className="select mono"
-                  style={{ flex: 1 }}
                   value={settings.model}
                   onChange={(e) => void onSaveSettings({ model: e.target.value })}
                 >
@@ -349,6 +348,7 @@ export function SettingsView({
             <div className="input-row" style={{ flexWrap: "wrap" }}>
               <select
                 className="select"
+                style={{ flex: "0 0 180px" }}
                 value={fallbackProvider}
                 onChange={(e) => {
                   const next = e.target.value;
@@ -370,7 +370,7 @@ export function SettingsView({
               {fallbackChoices.length > 0 ? (
                 <select
                   className="select mono"
-                  style={{ flex: 1, minWidth: 180 }}
+                  style={{ minWidth: 0, flex: "1 1 200px" }}
                   value={fallbackModel || fallbackChoices[0].id}
                   onChange={(e) => setFallbackModel(e.target.value)}
                 >
@@ -383,7 +383,7 @@ export function SettingsView({
               ) : (
                 <input
                   className="input mono"
-                  style={{ flex: 1, minWidth: 180 }}
+                  style={{ minWidth: 0, flex: "1 1 200px" }}
                   placeholder="Model ID (or fetch models)"
                   value={customModel}
                   onChange={(e) => setCustomModel(e.target.value)}
