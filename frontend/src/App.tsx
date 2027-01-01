@@ -26,6 +26,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   provider: "gemini",
   model: "gemini-2.5-flash",
   base_url: "",
+  model_routes: [{ provider: "gemini", model: "gemini-2.5-flash", base_url: "" }],
   allowed_folders: [],
   browser_mode: "auto",
   language: "en",
@@ -508,6 +509,10 @@ export function App() {
             onTestConnection={async (provider, model, baseUrl) => {
               const res = await api.testProvider({ provider, model, base_url: baseUrl || undefined });
               return settings.language === "hi" ? res.message_hi : res.message_en;
+            }}
+            onListModels={async (provider, baseUrl) => {
+              const res = await api.listProviderModels({ provider, base_url: baseUrl || undefined });
+              return res;
             }}
             onGenerateDemo={async (targetDir, renamed) => {
               try {

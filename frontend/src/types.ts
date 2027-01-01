@@ -174,10 +174,24 @@ export interface RunRecord {
   };
 }
 
+export interface ModelRoute {
+  provider: string;
+  model: string;
+  base_url?: string;
+}
+
+export interface DiscoveredModel {
+  id: string;
+  display_name: string;
+  provider: string;
+  is_local: boolean;
+}
+
 export interface AppSettings {
   provider: string;
   model: string;
   base_url: string;
+  model_routes: ModelRoute[];
   allowed_folders: string[];
   browser_mode: BrowserMode;
   language: Language;

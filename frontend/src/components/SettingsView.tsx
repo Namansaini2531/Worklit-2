@@ -1,6 +1,14 @@
-import { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
-import type { AppSettings, BrowserMode, Language, ProviderStatus, SystemProfile } from "../types";
+import { useEffect, useState } from "react";
+import { ArrowDown, ArrowUp, Plus, RefreshCw, Trash2 } from "lucide-react";
+import type {
+  AppSettings,
+  BrowserMode,
+  DiscoveredModel,
+  Language,
+  ModelRoute,
+  ProviderStatus,
+  SystemProfile,
+} from "../types";
 
 interface SettingsViewProps {
   settings: AppSettings;
@@ -8,6 +16,12 @@ interface SettingsViewProps {
   systemProfile: SystemProfile | null;
   onSaveSettings: (patch: Partial<AppSettings>) => Promise<void>;
   onSaveKey: (provider: string, apiKey: string) => Promise<void>;
+  onListModels: (provider: string, baseUrl: string) => Promise<{
+    ok: boolean;
+    models: DiscoveredModel[];
+    message_en: string;
+    message_hi: string;
+  }>;
   onTestConnection: (provider: string, model: string, baseUrl: string) => Promise<string>;
   onGenerateDemo: (targetDir: string, renamedLab: boolean) => Promise<void>;
   onClearLogs: () => Promise<void>;
@@ -28,6 +42,7 @@ export function SettingsView({
   systemProfile,
   onSaveSettings,
   onSaveKey,
+  onListModels,
   onTestConnection,
   onGenerateDemo,
   onClearLogs,
@@ -38,14 +53,55 @@ export function SettingsView({
   const [demoFolderInput, setDemoFolderInput] = useState("");
   const [renamedDemo, setRenamedDemo] = useState(false);
   const [testResult, setTestResult] = useState<string | null>(null);
+  const [routeTestResults, setRouteTestResults] = useState<Record<string, string>>({});
+
+  const [modelsByProvider, setModelsByProvider] = useState<Record<string, DiscoveredModel[]>>({});
+  const [loadingModels, setLoadingModels] = useState(false);
+  const [modelsStatus, setModelsStatus] = useState<string | null>(null);
+  const [customModel, setCustomModel] = useState("");
+  const [fallbackProvider, setFallbackProvider] = useState(settings.provider);
+  const [fallbackModel, setFallbackModel] = useState("");
+
   const isHi = settings.language === "hi";
   const currentProvider = providers.find((p) => p.provider === settings.provider);
   const isLocalProvider = currentProvider?.is_local ?? false;
+  const availableModels = modelsByProvider[settings.provider] ?? [];
+  const routes: ModelRoute[] =
+    settings.model_routes && settings.model_routes.length > 0
+      ? settings.model_routes
+      : [{ provider: settings.provider, model: settings.model, base_url: settings.base_url }];
+
+  const fetchModelsFor = async (provider: string, baseUrl = "") => {
+    setLoadingModels(true);
+    setModelsStatus(isHi ? "मॉडल सूची लोड हो रही है..." : "Fetching models from provider...");
+    try {
+      const res = await onListModels(provider, baseUrl);
+      if (res.ok) {
+        setModelsByProvider((prev) => ({ ...prev, [provider]: res.models }));
+      }
+      setModelsStatus(isHi ? res.message_hi : res.message_en);
+      if (res.ok && res.models.length > 0 && provider === fallbackProvider && !fallbackModel) {
+        setFallbackModel(res.models[0].id);
+      }
+    } finally {
+      setLoadingModels(false);
+    }
+  };
+
+  useEffect(() => {
+    const info = providers.find((p) => p.provider === settings.provider);
+    if (info && (info.has_api_key || info.is_local) && !modelsByProvider[settings.provider]) {
+      void fetchModelsFor(settings.provider, settings.base_url);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings.provider, providers.length]);
 
   const handleSaveKey = async () => {
     if (!apiKeyInput.trim()) return;
     await onSaveKey(settings.provider, apiKeyInput.trim());
     setApiKeyInput(""); // Never keep key in UI state after saving.
+    // Auto-discover available models immediately after saving a key.
+    await fetchModelsFor(settings.provider, settings.base_url);
   };
 
   const handleAddFolder = async () => {
@@ -54,6 +110,36 @@ export function SettingsView({
     await onSaveSettings({ allowed_folders: [...settings.allowed_folders, cleaned] });
     setFolderInput("");
   };
+
+  const saveRoutes = async (nextRoutes: ModelRoute[]) => {
+    if (nextRoutes.length === 0) return;
+    await onSaveSettings({ model_routes: nextRoutes });
+  };
+
+  const handleAddRoute = async (provider: string, model: string, baseUrl = "") => {
+    const cleanedModel = model.trim();
+    if (!cleanedModel) return;
+    if (routes.some((r) => r.provider === provider && r.model === cleanedModel)) return;
+    await saveRoutes([...routes, { provider, model: cleanedModel, base_url: baseUrl }]);
+    setFallbackModel("");
+    setCustomModel("");
+  };
+
+  const handleMoveRoute = async (idx: number, delta: -1 | 1) => {
+    const target = idx + delta;
+    if (target < 0 || target >= routes.length) return;
+    const copy = [...routes];
+    const [item] = copy.splice(idx, 1);
+    copy.splice(target, 0, item);
+    await saveRoutes(copy);
+  };
+
+  const handleRemoveRoute = async (idx: number) => {
+    if (routes.length <= 1) return;
+    await saveRoutes(routes.filter((_, i) => i !== idx));
+  };
+
+  const fallbackChoices = modelsByProvider[fallbackProvider] ?? [];
 
   return (
     <div className="page-scroll">
@@ -70,7 +156,7 @@ export function SettingsView({
 
       <div className="settings-grid">
         <section className="settings-section">
-          <h2>{isHi ? "AI प्रदाता" : "AI provider"}</h2>
+          <h2>{isHi ? "AI प्रदाता और मॉडल चयन" : "AI provider and models"}</h2>
 
           <div className="field">
             <label>{isHi ? "प्रदाता चुनें" : "Provider"}</label>
@@ -80,7 +166,12 @@ export function SettingsView({
               onChange={(e) => {
                 const next = e.target.value;
                 const match = providers.find((p) => p.provider === next);
-                void onSaveSettings({ provider: next, model: match?.default_model ?? settings.model });
+                const nextModel = match?.default_model ?? settings.model;
+                setFallbackProvider(next);
+                void onSaveSettings({ provider: next, model: nextModel });
+                if (match?.has_api_key || match?.is_local) {
+                  void fetchModelsFor(next, "");
+                }
               }}
             >
               {["gemini", "groq", "openrouter", "ollama", "lmstudio"].map((p) => (
@@ -89,15 +180,6 @@ export function SettingsView({
                 </option>
               ))}
             </select>
-          </div>
-
-          <div className="field">
-            <label>{isHi ? "मॉडल का नाम" : "Model name"}</label>
-            <input
-              className="input mono"
-              value={settings.model}
-              onChange={(e) => void onSaveSettings({ model: e.target.value })}
-            />
           </div>
 
           {!isLocalProvider && (
@@ -135,6 +217,48 @@ export function SettingsView({
             </div>
           )}
 
+          <div className="field">
+            <label>
+              {isHi ? "उपलब्ध मॉडल (API से)" : "Primary model"}{" "}
+              {modelsStatus && <span className="muted">· {modelsStatus}</span>}
+            </label>
+            <div className="input-row">
+              {availableModels.length > 0 ? (
+                <select
+                  className="select mono"
+                  style={{ flex: 1 }}
+                  value={settings.model}
+                  onChange={(e) => void onSaveSettings({ model: e.target.value })}
+                >
+                  {!availableModels.some((m) => m.id === settings.model) && (
+                    <option value={settings.model}>{settings.model} (custom)</option>
+                  )}
+                  {availableModels.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.id}
+                      {m.display_name !== m.id ? ` — ${m.display_name}` : ""}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  className="input mono"
+                  value={settings.model}
+                  onChange={(e) => void onSaveSettings({ model: e.target.value })}
+                />
+              )}
+              <button
+                type="button"
+                className="btn"
+                disabled={loadingModels}
+                onClick={() => void fetchModelsFor(settings.provider, settings.base_url)}
+              >
+                <RefreshCw size={14} strokeWidth={1.6} />
+                {isHi ? "लोड करें" : "Fetch models"}
+              </button>
+            </div>
+          </div>
+
           <div className="toolbar-group">
             <button
               type="button"
@@ -148,6 +272,138 @@ export function SettingsView({
               {isHi ? "कनेक्शन जाँचें" : "Test connection"}
             </button>
             {testResult && <span className="secondary" style={{ fontSize: 12 }}>{testResult}</span>}
+          </div>
+        </section>
+
+        <section className="settings-section">
+          <h2>{isHi ? "मॉडल प्राथमिकता और फ़ॉलबैक क्रम" : "Model priority and fallback order"}</h2>
+          <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+            {isHi
+              ? "प्राथमिक मॉडल दर-सीमा (429), टाइमआउट या ऑफ़लाइन होने पर Worklit क्रम से अगले फ़ॉलबैक मॉडल पर स्विच करता है।"
+              : "Requests try routes top-to-bottom. On rate limit (429), outage, or missing key, Worklit falls back to the next route automatically."}
+          </p>
+
+          <div className="folder-chip-list">
+            {routes.map((route, idx) => {
+              const routeKey = `${route.provider}:${route.model}:${idx}`;
+              const resultText = routeTestResults[routeKey];
+              return (
+                <div className="step-row" key={routeKey} style={{ gridTemplateColumns: "auto minmax(0, 1fr) auto", alignItems: "center" }}>
+                  <span className={`badge ${idx === 0 ? "status-ok" : ""}`}>
+                    {idx === 0 ? (isHi ? "प्राथमिक" : "Primary") : `Fallback ${idx}`}
+                  </span>
+                  <div style={{ minWidth: 0 }}>
+                    <div className="mono" style={{ fontSize: 13 }}>
+                      {PROVIDER_LABELS[route.provider] ?? route.provider} / <strong>{route.model}</strong>
+                    </div>
+                    {resultText && <div className="muted" style={{ fontSize: 11 }}>{resultText}</div>}
+                  </div>
+                  <div className="toolbar-group" style={{ gap: 4 }}>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-quiet"
+                      title="Test route"
+                      onClick={async () => {
+                        setRouteTestResults((p) => ({ ...p, [routeKey]: "Testing..." }));
+                        const msg = await onTestConnection(route.provider, route.model, route.base_url ?? "");
+                        setRouteTestResults((p) => ({ ...p, [routeKey]: msg }));
+                      }}
+                    >
+                      Test
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-quiet"
+                      title="Move up (higher priority)"
+                      disabled={idx === 0}
+                      onClick={() => void handleMoveRoute(idx, -1)}
+                    >
+                      <ArrowUp size={13} strokeWidth={1.6} />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-quiet"
+                      title="Move down (lower priority)"
+                      disabled={idx === routes.length - 1}
+                      onClick={() => void handleMoveRoute(idx, 1)}
+                    >
+                      <ArrowDown size={13} strokeWidth={1.6} />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-danger"
+                      title="Remove route"
+                      disabled={routes.length <= 1}
+                      onClick={() => void handleRemoveRoute(idx)}
+                    >
+                      <Trash2 size={13} strokeWidth={1.6} />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="field">
+            <label>{isHi ? "फ़ॉलबैक मॉडल जोड़ें" : "Add fallback model"}</label>
+            <div className="input-row" style={{ flexWrap: "wrap" }}>
+              <select
+                className="select"
+                value={fallbackProvider}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setFallbackProvider(next);
+                  setFallbackModel("");
+                  const info = providers.find((p) => p.provider === next);
+                  if ((info?.has_api_key || info?.is_local) && !modelsByProvider[next]) {
+                    void fetchModelsFor(next, "");
+                  }
+                }}
+              >
+                {["gemini", "groq", "openrouter", "ollama", "lmstudio"].map((p) => (
+                  <option key={p} value={p}>
+                    {PROVIDER_LABELS[p]}
+                  </option>
+                ))}
+              </select>
+
+              {fallbackChoices.length > 0 ? (
+                <select
+                  className="select mono"
+                  style={{ flex: 1, minWidth: 180 }}
+                  value={fallbackModel || fallbackChoices[0].id}
+                  onChange={(e) => setFallbackModel(e.target.value)}
+                >
+                  {fallbackChoices.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.id}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  className="input mono"
+                  style={{ flex: 1, minWidth: 180 }}
+                  placeholder="Model ID (or fetch models)"
+                  value={customModel}
+                  onChange={(e) => setCustomModel(e.target.value)}
+                />
+              )}
+
+              <button
+                type="button"
+                className="btn"
+                onClick={() =>
+                  void handleAddRoute(
+                    fallbackProvider,
+                    fallbackChoices.length > 0 ? fallbackModel || fallbackChoices[0].id : customModel
+                  )
+                }
+              >
+                <Plus size={14} strokeWidth={1.6} />
+                {isHi ? "जोड़ें" : "Add fallback"}
+              </button>
+            </div>
           </div>
         </section>
 

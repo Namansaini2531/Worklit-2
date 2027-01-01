@@ -1,6 +1,7 @@
 import type {
   AppSettings,
   CatalogueStepSpec,
+  DiscoveredModel,
   JournalEntry,
   ProviderStatus,
   RiskSummary,
@@ -153,6 +154,15 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ provider, api_key }),
     }),
+  listProviderModels: (payload: { provider: string; base_url?: string }) =>
+    request<{
+      ok: boolean;
+      provider: string;
+      models: DiscoveredModel[];
+      latency_ms: number;
+      message_en: string;
+      message_hi: string;
+    }>("/api/providers/models", { method: "POST", body: JSON.stringify(payload) }),
   testProvider: (payload: { provider: string; model?: string; base_url?: string }) =>
     request<{ ok: boolean; provider: string; model: string; latency_ms: number; message_en: string; message_hi: string }>(
       "/api/providers/test",

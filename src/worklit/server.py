@@ -28,6 +28,7 @@ from .model_adapter import (
     DEFAULT_MODELS,
     LOCAL_PROVIDERS,
     ModelAdapter,
+    RoutingModelAdapter,
     build_model_adapter,
 )
 from .models import (
@@ -113,26 +114,61 @@ def create_app(
                 detail="Missing or invalid X-Worklit-Token.",
             )
 
+    def _validate_model_routes(raw_routes: Any) -> list[dict[str, str]]:
+        if not isinstance(raw_routes, list) or len(raw_routes) == 0:
+            raise HTTPException(status_code=422, detail="model_routes must be a non-empty list.")
+        if len(raw_routes) > 12:
+            raise HTTPException(status_code=422, detail="At most 12 model routes are allowed.")
+        cleaned: list[dict[str, str]] = []
+        for idx, item in enumerate(raw_routes):
+            if not isinstance(item, dict):
+                raise HTTPException(status_code=422, detail=f"model_routes[{idx}] must be an object.")
+            prov = str(item.get("provider", "")).lower().strip()
+            if prov not in ALL_PROVIDERS:
+                raise HTTPException(status_code=422, detail=f"Unsupported provider in model_routes[{idx}]: {prov!r}")
+            model_name = str(item.get("model", "")).strip()[:120]
+            if not model_name:
+                raise HTTPException(status_code=422, detail=f"model_routes[{idx}] is missing a model name.")
+            base_url = str(item.get("base_url", "")).strip()[:240]
+            cleaned.append({"provider": prov, "model": model_name, "base_url": base_url})
+        return cleaned
+
+    def _current_routes() -> list[dict[str, str]]:
+        saved = db.get_setting("model_routes")
+        if isinstance(saved, list) and saved:
+            return saved
+        prov = str(db.get_setting("provider", "gemini"))
+        model_name = str(db.get_setting("model", DEFAULT_MODELS.get(prov, "")))
+        base_url = str(db.get_setting("base_url", ""))
+        return [{"provider": prov, "model": model_name, "base_url": base_url}]
+
     def _resolve_adapter(payload: dict[str, Any]) -> ModelAdapter:
         if model_adapter_override is not None:
             return model_adapter_override
-        provider = str(payload.get("provider") or db.get_setting("provider") or "gemini")
-        model = payload.get("model") or db.get_setting("model")
-        base_url = payload.get("base_url") or db.get_setting("base_url")
         local_only = bool(db.get_setting("local_only", False))
-        return build_model_adapter(
-            provider,
-            model=model,
-            base_url=base_url,
+        # Explicit single-provider call (e.g. Test connection / single route probe).
+        if payload.get("provider"):
+            return build_model_adapter(
+                str(payload["provider"]),
+                model=payload.get("model"),
+                base_url=payload.get("base_url"),
+                local_only=local_only,
+                credentials=cred_store,
+            )
+        return RoutingModelAdapter(
+            _current_routes(),
             local_only=local_only,
             credentials=cred_store,
         )
 
     def _load_settings() -> dict[str, Any]:
+        routes = _current_routes()
+        primary = routes[0]
         return {
-            "provider": str(db.get_setting("provider", "gemini")),
-            "model": str(db.get_setting("model", DEFAULT_MODELS["gemini"])),
-            "base_url": str(db.get_setting("base_url", "")),
+            "provider": primary["provider"],
+            "model": primary["model"],
+            "base_url": primary.get("base_url", ""),
+            "model_routes": routes,
             "allowed_folders": list(db.get_setting("allowed_folders", [])),
             "browser_mode": str(db.get_setting("browser_mode", "auto")),
             "language": str(db.get_setting("language", "en")),
@@ -293,15 +329,33 @@ def create_app(
 
     @app.post("/api/settings", dependencies=[Depends(require_token)])
     def api_update_settings(payload: dict[str, Any]) -> dict[str, Any]:
-        if "provider" in payload:
-            prov = str(payload["provider"]).lower().strip()
-            if prov not in ALL_PROVIDERS:
-                raise HTTPException(status_code=422, detail=f"Unsupported provider: {prov!r}")
-            db.set_setting("provider", prov)
-        if "model" in payload:
-            db.set_setting("model", str(payload["model"]).strip()[:120])
-        if "base_url" in payload:
-            db.set_setting("base_url", str(payload["base_url"]).strip()[:240])
+        if "model_routes" in payload:
+            routes = _validate_model_routes(payload["model_routes"])
+            db.set_setting("model_routes", routes)
+            db.set_setting("provider", routes[0]["provider"])
+            db.set_setting("model", routes[0]["model"])
+            db.set_setting("base_url", routes[0].get("base_url", ""))
+        else:
+            changed_primary = False
+            if "provider" in payload:
+                prov = str(payload["provider"]).lower().strip()
+                if prov not in ALL_PROVIDERS:
+                    raise HTTPException(status_code=422, detail=f"Unsupported provider: {prov!r}")
+                db.set_setting("provider", prov)
+                changed_primary = True
+            if "model" in payload:
+                db.set_setting("model", str(payload["model"]).strip()[:120])
+                changed_primary = True
+            if "base_url" in payload:
+                db.set_setting("base_url", str(payload["base_url"]).strip()[:240])
+                changed_primary = True
+            if changed_primary:
+                existing = _current_routes()
+                prov_now = str(db.get_setting("provider", existing[0]["provider"]))
+                model_now = str(db.get_setting("model", existing[0]["model"]))
+                base_now = str(db.get_setting("base_url", existing[0].get("base_url", "")))
+                existing[0] = {"provider": prov_now, "model": model_now, "base_url": base_now}
+                db.set_setting("model_routes", existing)
         if "allowed_folders" in payload:
             folders = payload["allowed_folders"]
             if not isinstance(folders, list):
@@ -349,6 +403,29 @@ def create_app(
         except CredentialStoreError as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
         return {"saved": True, "provider": provider}
+
+    @app.post("/api/providers/models", dependencies=[Depends(require_token)])
+    def api_list_provider_models(payload: dict[str, Any]) -> dict[str, Any]:
+        provider = str(payload.get("provider") or db.get_setting("provider") or "gemini").lower().strip()
+        base_url = payload.get("base_url")
+        local_only = bool(db.get_setting("local_only", False))
+        try:
+            adapter = build_model_adapter(
+                provider,
+                base_url=str(base_url) if base_url else None,
+                local_only=local_only,
+                credentials=cred_store,
+            )
+            return adapter.list_models().to_dict()
+        except ModelError as exc:
+            return {
+                "ok": False,
+                "provider": provider,
+                "models": [],
+                "latency_ms": 0,
+                "message_en": exc.message_en,
+                "message_hi": exc.message_hi,
+            }
 
     @app.post("/api/providers/test", dependencies=[Depends(require_token)])
     def api_test_provider(payload: dict[str, Any]) -> dict[str, Any]:
