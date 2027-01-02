@@ -1,5 +1,6 @@
 import { ChevronRight, Moon, PanelLeftClose, PanelLeftOpen, Sun } from "lucide-react";
 import type { Language, NavModule, RunRecord, StagedImportReview, Workflow } from "../types";
+import { tr } from "../i18n";
 
 export type ThemeMode = "dark" | "light";
 
@@ -35,6 +36,13 @@ const MODULE_LABELS: Record<Language, Record<NavModule, string>> = {
     gallery: "गैलरी",
     settings: "सेटिंग्स",
   },
+  mr: {
+    new: "नवीन वर्कफ्लो",
+    workflows: "माझे वर्कफ्लो",
+    triggers: "ट्रिगर",
+    gallery: "गॅलरी",
+    settings: "सेटिंग्ज",
+  },
 };
 
 export function Navbar({
@@ -53,7 +61,6 @@ export function Navbar({
   onGoSettings,
   onToggleTheme,
 }: NavbarProps) {
-  const isHi = language === "hi";
   const moduleLabel = MODULE_LABELS[language][activeNav];
 
   const showWorkflowCrumb = activeNav === "new" && activeWorkflow !== null;
@@ -71,14 +78,14 @@ export function Navbar({
           aria-expanded={!sidebarCollapsed}
           title={
             sidebarCollapsed
-              ? isHi ? "साइडबार खोलें" : "Expand sidebar"
-              : isHi ? "साइडबार छोटा करें" : "Collapse sidebar"
+              ? tr(language, "Expand sidebar", "साइडबार खोलें", "साइडबार उघडा")
+              : tr(language, "Collapse sidebar", "साइडबार छोटा करें", "साइडबार लहान करा")
           }
         >
           {sidebarCollapsed ? (
-            <PanelLeftOpen size={15} strokeWidth={1.6} />
+            <PanelLeftOpen size={17} strokeWidth={1.75} />
           ) : (
-            <PanelLeftClose size={15} strokeWidth={1.6} />
+            <PanelLeftClose size={17} strokeWidth={1.75} />
           )}
         </button>
 
@@ -87,7 +94,7 @@ export function Navbar({
           Worklet
         </button>
 
-        <ChevronRight size={14} strokeWidth={1.6} className="crumb-sep" aria-hidden="true" />
+        <ChevronRight size={15} strokeWidth={1.75} className="crumb-sep" aria-hidden="true" />
 
         {showWorkflowCrumb || showImportCrumb ? (
           <button type="button" className="crumb-btn" onClick={() => onGoModule(activeNav)}>
@@ -101,7 +108,7 @@ export function Navbar({
 
         {showWorkflowCrumb && activeWorkflow && (
           <>
-            <ChevronRight size={14} strokeWidth={1.6} className="crumb-sep" aria-hidden="true" />
+            <ChevronRight size={15} strokeWidth={1.75} className="crumb-sep" aria-hidden="true" />
             {showRunCrumb ? (
               <span className="crumb-text">{activeWorkflow.name}</span>
             ) : (
@@ -115,7 +122,7 @@ export function Navbar({
 
         {showRunCrumb && activeRun && (
           <>
-            <ChevronRight size={14} strokeWidth={1.6} className="crumb-sep" aria-hidden="true" />
+            <ChevronRight size={15} strokeWidth={1.75} className="crumb-sep" aria-hidden="true" />
             <span className="crumb-current mono" aria-current="page">
               {activeRun.run_id}
             </span>
@@ -124,9 +131,9 @@ export function Navbar({
 
         {showImportCrumb && pendingImport && (
           <>
-            <ChevronRight size={14} strokeWidth={1.6} className="crumb-sep" aria-hidden="true" />
+            <ChevronRight size={15} strokeWidth={1.75} className="crumb-sep" aria-hidden="true" />
             <span className="crumb-current" aria-current="page">
-              {isHi ? "आयात समीक्षा" : "Import review"} · {pendingImport.manifest.name}
+              {tr(language, "Import review", "आयात समीक्षा", "आयात पुनरावलोकन")} · {pendingImport.manifest.name}
             </span>
           </>
         )}
@@ -138,7 +145,7 @@ export function Navbar({
           type="button"
           className="navbar-model-pill mono"
           onClick={onGoSettings}
-          title={isHi ? "मॉडल सेटिंग्स खोलें" : "Open model settings"}
+          title={tr(language, "Open model settings", "मॉडल सेटिंग्स खोलें", "मॉडेल सेटिंग्ज उघडा")}
         >
           <span className="navbar-dot" />
           <span>
@@ -153,11 +160,11 @@ export function Navbar({
           aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
           title={
             theme === "dark"
-              ? isHi ? "लाइट मोड चालू करें" : "Switch to light mode"
-              : isHi ? "डार्क मोड चालू करें" : "Switch to dark mode"
+              ? tr(language, "Switch to light mode", "लाइट मोड चालू करें", "लाइट मोड सुरू करा")
+              : tr(language, "Switch to dark mode", "डार्क मोड चालू करें", "डार्क मोड सुरू करा")
           }
         >
-          {theme === "dark" ? <Sun size={14} strokeWidth={1.6} /> : <Moon size={14} strokeWidth={1.6} />}
+          {theme === "dark" ? <Sun size={17} strokeWidth={1.75} /> : <Moon size={17} strokeWidth={1.75} />}
         </button>
       </div>
     </header>

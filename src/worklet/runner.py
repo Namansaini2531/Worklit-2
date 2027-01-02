@@ -98,6 +98,7 @@ class RunRecord:
             data["entries"] = entries
             data["log_en"] = format_log_lines(entries, "en")
             data["log_hi"] = format_log_lines(entries, "hi")
+            data["log_mr"] = format_log_lines(entries, "mr")
         return data
 
 

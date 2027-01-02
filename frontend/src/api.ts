@@ -82,6 +82,7 @@ export const api = {
       workflow: Workflow;
       plan_en: string;
       plan_hi: string;
+      plan_mr?: string;
       repaired: boolean;
       attempts: number;
       risk_summary: RiskSummary;
@@ -96,6 +97,7 @@ export const api = {
       diff: WorkflowDiff;
       plan_en: string;
       plan_hi: string;
+      plan_mr?: string;
       repaired: boolean;
     }>(`/api/workflows/${encodeURIComponent(id)}/chat-edit`, {
       method: "POST",
@@ -109,6 +111,7 @@ export const api = {
       risk_summary: RiskSummary;
       plan_en: string;
       plan_hi: string;
+      plan_mr?: string;
     }>(`/api/workflows/${encodeURIComponent(id)}/manual-edit`, {
       method: "POST",
       body: JSON.stringify({ ...op, save }),
@@ -128,7 +131,7 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   getRun: (runId: string) => request<RunRecord>(`/api/runs/${encodeURIComponent(runId)}`),
-  getRunLog: (runId: string, lang: "en" | "hi") =>
+  getRunLog: (runId: string, lang: "en" | "hi" | "mr") =>
     request<{ run_id: string; language: string; entries: JournalEntry[]; lines: string[] }>(
       `/api/runs/${encodeURIComponent(runId)}/log?lang=${lang}`
     ),

@@ -126,12 +126,16 @@ def read_journal_file(path: Path) -> list[dict[str, Any]]:
 
 
 def format_log_lines(entries: list[dict[str, Any]], language: str = "en") -> list[str]:
-    """Render readable plain-language lines in English ('en') or Hindi ('hi')."""
-    msg_key = "message_hi" if language == "hi" else "message_en"
+    """Render readable plain-language lines in English ('en'), Hindi ('hi'), or Marathi ('mr')."""
     lines: list[str] = []
     for entry in entries:
         status = entry["status"].upper()
         phase = entry["phase"]
-        msg = entry[msg_key]
+        if language == "mr":
+            msg = entry.get("message_mr") or entry.get("message_hi") or entry["message_en"]
+        elif language == "hi":
+            msg = entry["message_hi"]
+        else:
+            msg = entry["message_en"]
         lines.append(f"[#{entry['seq']:03d} | {phase}/{status}] {msg}")
     return lines

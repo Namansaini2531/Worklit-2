@@ -1,5 +1,5 @@
 export type RiskLevel = "low" | "medium" | "high" | "critical";
-export type Language = "en" | "hi";
+export type Language = "en" | "hi" | "mr";
 export type BrowserMode = "auto" | "hidden" | "visible";
 export type NavModule = "new" | "workflows" | "triggers" | "gallery" | "settings";
 
@@ -142,6 +142,7 @@ export interface JournalEntry {
   reason: string;
   message_en: string;
   message_hi: string;
+  message_mr?: string;
   step_id: string | null;
   step_type: string | null;
   paths: string[];
@@ -166,6 +167,7 @@ export interface RunRecord {
   entries?: JournalEntry[];
   log_en?: string[];
   log_hi?: string[];
+  log_mr?: string[];
   summary?: {
     workflow_name?: string;
     total_steps?: number;

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { FileText, Pause, Play, Plus, Trash2, Zap } from "lucide-react";
 import type { Language, SavedWorkflowMeta, TriggerRecord, TriggerType } from "../types";
+import { tr } from "../i18n";
 
 interface TriggersViewProps {
   language: Language;
@@ -22,23 +23,26 @@ interface TriggersViewProps {
   onViewLog: (runId: string) => Promise<void>;
 }
 
-function describeWhen(trg: TriggerRecord, isHi: boolean): string {
+function describeWhen(trg: TriggerRecord, language: Language): string {
   if (trg.trigger_type === "interval") {
-    return isHi
-      ? `हर ${trg.config.every_minutes ?? 60} मिनट में`
-      : `Every ${trg.config.every_minutes ?? 60} min`;
+    const mins = trg.config.every_minutes ?? 60;
+    return tr(language, `Every ${mins} min`, `हर ${mins} मिनट में`, `दर ${mins} मिनिटांनी`);
   }
   if (trg.trigger_type === "daily") {
-    return isHi
-      ? `रोज़ ${trg.config.at_time ?? "09:00"} बजे`
-      : `Daily at ${trg.config.at_time ?? "09:00"}`;
+    const at = trg.config.at_time ?? "09:00";
+    return tr(language, `Daily at ${at}`, `रोज़ ${at} बजे`, `दररोज ${at} वाजता`);
   }
   if (trg.trigger_type === "file_watch") {
-    return isHi
-      ? `${trg.config.folder ?? ""} में नई ${trg.config.pattern ?? "*"} फ़ाइल आने पर`
-      : `New ${trg.config.pattern ?? "*"} file in ${trg.config.folder ?? ""}`;
+    const folder = trg.config.folder ?? "";
+    const pat = trg.config.pattern ?? "*";
+    return tr(
+      language,
+      `New ${pat} file in ${folder}`,
+      `${folder} में नई ${pat} फ़ाइल आने पर`,
+      `${folder} मध्ये नवीन ${pat} फाइल आल्यावर`
+    );
   }
-  return isHi ? "मैन्युअल रन" : "Manual trigger";
+  return tr(language, "Manual trigger", "मैन्युअल रन", "मॅन्युअल रन");
 }
 
 export function TriggersView({
@@ -52,7 +56,6 @@ export function TriggersView({
   onDelete,
   onViewLog,
 }: TriggersViewProps) {
-  const isHi = language === "hi";
   const [name, setName] = useState("");
   const [workflowId, setWorkflowId] = useState(workflows[0]?.id ?? "");
   const [triggerType, setTriggerType] = useState<TriggerType>("file_watch");
@@ -94,23 +97,31 @@ export function TriggersView({
     <div className="page-scroll">
       <div className="page-header">
         <div>
-          <h1 className="page-title">{isHi ? "ट्रिगर और एक्शन" : "Triggers & actions"}</h1>
+          <h1 className="page-title">{tr(language, "Triggers & actions", "ट्रिगर और एक्शन", "ट्रिगर आणि कृती")}</h1>
           <p className="page-subtitle">
-            {isHi
-              ? "समय या नई फ़ाइल आने पर सहेजे गए वर्कफ़्लो शुरू करें। अनुमति वाले चरण हमेशा आपकी स्वीकृति के लिए रुकेंगे।"
-              : "Start saved workflows on a schedule or when a new file lands inside an allowed folder. Risky steps still pause for approval."}
+            {tr(
+              language,
+              "Start saved workflows on a schedule or when a new file lands inside an allowed folder. Risky steps still pause for approval.",
+              "समय या नई फ़ाइल आने पर सहेजे गए वर्कफ़्लो शुरू करें। अनुमति वाले चरण हमेशा आपकी स्वीकृति के लिए रुकेंगे।",
+              "ठरलेल्या वेळी किंवा नवीन फाइल आल्यावर जतन केलेले वर्कफ्लो सुरू करा. जोखमीचे टप्पे नेहमी तुमची परवानगी घेतील."
+            )}
           </p>
         </div>
       </div>
 
       <section className="settings-section" style={{ maxWidth: 820, marginBottom: 24 }}>
-        <h2>{isHi ? "नया ट्रिगर बनाएँ" : "Create trigger"}</h2>
+        <h2>{tr(language, "Create trigger", "नया ट्रिगर बनाएँ", "नवीन ट्रिगर तयार करा")}</h2>
 
         <div className="field">
-          <label>{isHi ? "ट्रिगर का नाम" : "Name"}</label>
+          <label>{tr(language, "Name", "ट्रिगर का नाम", "ट्रिगरचे नाव")}</label>
           <input
             className="input"
-            placeholder={isHi ? "उदाहरण: PDF आने पर फ़ोल्डर व्यवस्थित करें" : "Example: Organize new PDFs automatically"}
+            placeholder={tr(
+              language,
+              "Example: Organize new PDFs automatically",
+              "उदाहरण: PDF आने पर फ़ोल्डर व्यवस्थित करें",
+              "उदाहरण: नवीन PDF आल्यावर फोल्डर नीट लावा"
+            )}
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
@@ -118,21 +129,21 @@ export function TriggersView({
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
           <div className="field">
-            <label>{isHi ? "कब (ट्रिगर)" : "When (trigger)"}</label>
+            <label>{tr(language, "When (trigger)", "कब (ट्रिगर)", "कधी (ट्रिगर)")}</label>
             <select
               className="select"
               value={triggerType}
               onChange={(e) => setTriggerType(e.target.value as TriggerType)}
             >
-              <option value="file_watch">{isHi ? "नई फ़ाइल आने पर" : "New file in folder"}</option>
-              <option value="interval">{isHi ? "हर N मिनट में" : "Every N minutes"}</option>
-              <option value="daily">{isHi ? "रोज़ तय समय पर" : "Daily at HH:MM"}</option>
-              <option value="manual">{isHi ? "मैन्युअल" : "Manual only"}</option>
+              <option value="file_watch">{tr(language, "New file in folder", "नई फ़ाइल आने पर", "फोल्डरमध्ये नवीन फाइल आल्यावर")}</option>
+              <option value="interval">{tr(language, "Every N minutes", "हर N मिनट में", "दर N मिनिटांनी")}</option>
+              <option value="daily">{tr(language, "Daily at HH:MM", "रोज़ तय समय पर", "दररोज ठरलेल्या वेळी")}</option>
+              <option value="manual">{tr(language, "Manual only", "मैन्युअल", "फक्त मॅन्युअल")}</option>
             </select>
           </div>
 
           <div className="field">
-            <label>{isHi ? "तब (एक्शन वर्कफ़्लो)" : "Then (run workflow)"}</label>
+            <label>{tr(language, "Then (run workflow)", "तब (एक्शन वर्कफ़्लो)", "नंतर (वर्कफ्लो चालवा)")}</label>
             <select
               className="select"
               value={selectedWorkflowId}
@@ -154,7 +165,7 @@ export function TriggersView({
 
         {triggerType === "interval" && (
           <div className="field" style={{ maxWidth: 240 }}>
-            <label>{isHi ? "अंतराल (मिनट)" : "Every N minutes"}</label>
+            <label>{tr(language, "Every N minutes", "अंतराल (मिनट)", "अंतर (मिनिटे)")}</label>
             <input
               className="input mono"
               type="number"
@@ -168,7 +179,7 @@ export function TriggersView({
 
         {triggerType === "daily" && (
           <div className="field" style={{ maxWidth: 240 }}>
-            <label>{isHi ? "समय (24-घंटे HH:MM)" : "Local time (24-hour HH:MM)"}</label>
+            <label>{tr(language, "Local time (24-hour HH:MM)", "समय (24-घंटे HH:MM)", "वेळ (२४-तास HH:MM)")}</label>
             <input
               className="input mono"
               type="time"
@@ -181,7 +192,7 @@ export function TriggersView({
         {triggerType === "file_watch" && (
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.5fr) minmax(0, 1fr)", gap: 12 }}>
             <div className="field">
-              <label>{isHi ? "निगरानी फ़ोल्डर (अनुमत फ़ोल्डर के भीतर)" : "Watch folder (inside allowed folders)"}</label>
+              <label>{tr(language, "Watch folder (inside allowed folders)", "निगरानी फ़ोल्डर (अनुमत फ़ोल्डर के भीतर)", "लक्ष ठेवण्याचे फोल्डर (परवानगी असलेले)")}</label>
               <input
                 className="input mono"
                 value={effectiveWatchFolder}
@@ -190,7 +201,7 @@ export function TriggersView({
               />
             </div>
             <div className="field">
-              <label>{isHi ? "फ़ाइल पैटर्न" : "Filename pattern"}</label>
+              <label>{tr(language, "Filename pattern", "फ़ाइल पैटर्न", "फाइल पॅटर्न")}</label>
               <input
                 className="input mono"
                 value={watchPattern}
@@ -209,7 +220,7 @@ export function TriggersView({
                 checked={dryRun}
                 onChange={(e) => setDryRun(e.target.checked)}
               />
-              <span>{isHi ? "ड्राई रन (सुरक्षित डिफ़ॉल्ट)" : "Dry run mode (safe default)"}</span>
+              <span>{tr(language, "Dry run mode (safe default)", "ड्राई रन (सुरक्षित डिफ़ॉल्ट)", "चाचणी रन मोड (सुरक्षित डिफॉल्ट)")}</span>
             </label>
             <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
               <span className="muted">Cooldown (s)</span>
@@ -230,17 +241,20 @@ export function TriggersView({
             disabled={!name.trim() || !selectedWorkflowId || (triggerType === "file_watch" && !effectiveWatchFolder)}
             onClick={() => void handleCreate()}
           >
-            <Plus size={14} strokeWidth={1.6} />
-            {isHi ? "ट्रिगर बनाएँ (रोका हुआ)" : "Create trigger (paused)"}
+            <Plus size={16} strokeWidth={1.8} />
+            {tr(language, "Create trigger (paused)", "ट्रिगर बनाएँ (रोका हुआ)", "ट्रिगर तयार करा (थांबवलेला)")}
           </button>
         </div>
       </section>
 
       {triggers.length === 0 ? (
         <div className="empty-state" style={{ maxWidth: 820 }}>
-          {isHi
-            ? "अभी कोई ट्रिगर नहीं बना है। ऊपर से एक सुरक्षित ड्राई-रन ट्रिगर बनाएँ।"
-            : "No triggers configured yet. Create one above — new triggers start paused in dry-run mode."}
+          {tr(
+            language,
+            "No triggers configured yet. Create one above — new triggers start paused in dry-run mode.",
+            "अभी कोई ट्रिगर नहीं बना है। ऊपर से एक सुरक्षित ड्राई-रन ट्रिगर बनाएँ।",
+            "अजून कोणताही ट्रिगर तयार केलेला नाही. वरून सुरक्षित चाचणी ट्रिगर तयार करा."
+          )}
         </div>
       ) : (
         <div className="card-grid" style={{ maxWidth: 1080 }}>
@@ -248,19 +262,21 @@ export function TriggersView({
             <div className="card" key={trg.trigger_id}>
               <div className="card-title-row">
                 <h2 className="card-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <Zap size={15} strokeWidth={1.6} style={{ color: trg.enabled ? "var(--accent)" : "var(--ink-muted)" }} />
+                  <Zap size={18} strokeWidth={1.75} style={{ color: trg.enabled ? "var(--accent)" : "var(--ink-muted)" }} />
                   {trg.name}
                 </h2>
                 <span className={`badge ${trg.enabled ? "status-ok" : ""}`}>
                   <span className="badge-dot" />
-                  {trg.enabled ? (isHi ? "चालू" : "active") : isHi ? "रुका हुआ" : "paused"}
+                  {trg.enabled
+                    ? tr(language, "active", "चालू", "सुरू")
+                    : tr(language, "paused", "रुका हुआ", "थांबवलेले")}
                 </span>
               </div>
 
               <div className="diff-box" style={{ marginTop: 0, display: "flex", flexDirection: "column", gap: 4 }}>
                 <div>
                   <span className="muted">When: </span>
-                  <span className="mono">{describeWhen(trg, isHi)}</span>
+                  <span className="mono">{describeWhen(trg, language)}</span>
                 </div>
                 <div>
                   <span className="muted">Then: </span>
@@ -281,16 +297,18 @@ export function TriggersView({
                   className="btn btn-sm"
                   onClick={() => void onToggle(trg.trigger_id, !trg.enabled)}
                 >
-                  {trg.enabled ? <Pause size={13} strokeWidth={1.6} /> : <Play size={13} strokeWidth={1.6} />}
-                  {trg.enabled ? (isHi ? "रोकें" : "Pause") : isHi ? "चालू करें" : "Enable"}
+                  {trg.enabled ? <Pause size={15} strokeWidth={1.75} /> : <Play size={15} strokeWidth={1.75} />}
+                  {trg.enabled
+                    ? tr(language, "Pause", "रोकें", "थांबवा")
+                    : tr(language, "Enable", "चालू करें", "सुरू करा")}
                 </button>
                 <button
                   type="button"
                   className="btn btn-sm btn-primary"
                   onClick={() => void onFire(trg.trigger_id)}
                 >
-                  <Zap size={13} strokeWidth={1.6} />
-                  {isHi ? "अभी चलाएँ" : "Fire now"}
+                  <Zap size={15} strokeWidth={1.75} />
+                  {tr(language, "Fire now", "अभी चलाएँ", "आता चालवा")}
                 </button>
                 {trg.last_run_id && (
                   <button
@@ -298,8 +316,8 @@ export function TriggersView({
                     className="btn btn-sm btn-quiet"
                     onClick={() => void onViewLog(trg.last_run_id!)}
                   >
-                    <FileText size={13} strokeWidth={1.6} />
-                    {isHi ? "लॉग" : "Last log"}
+                    <FileText size={15} strokeWidth={1.75} />
+                    {tr(language, "Last log", "लॉग", "लॉग")}
                   </button>
                 )}
                 <button
@@ -307,8 +325,8 @@ export function TriggersView({
                   className="btn btn-sm btn-danger"
                   onClick={() => void onDelete(trg.trigger_id)}
                 >
-                  <Trash2 size={13} strokeWidth={1.6} />
-                  {isHi ? "हटाएँ" : "Delete"}
+                  <Trash2 size={15} strokeWidth={1.75} />
+                  {tr(language, "Delete", "हटाएँ", "हटवा")}
                 </button>
               </div>
             </div>

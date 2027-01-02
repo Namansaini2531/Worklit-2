@@ -29,6 +29,7 @@ def max_risk(*levels: RiskLevel) -> RiskLevel:
 class Language(str, Enum):
     EN = "en"
     HI = "hi"
+    MR = "mr"
 
 
 class WorkletError(Exception):

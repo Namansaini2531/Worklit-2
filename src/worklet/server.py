@@ -56,7 +56,7 @@ from .triggers import TriggerEngine
 from .workflow_store import WorkflowStore
 
 ALLOWED_BROWSER_MODES = frozenset({"auto", "hidden", "visible"})
-ALLOWED_LANGUAGES = frozenset({"en", "hi"})
+ALLOWED_LANGUAGES = frozenset({"en", "hi", "mr"})
 
 
 def _safe_has_key(cred_store: CredentialStore, provider: str) -> bool:
@@ -214,6 +214,7 @@ def create_app(
             "risk_summary": compute_risk_summary(wf),
             "plan_en": describe_workflow_plain(wf, language="en"),
             "plan_hi": describe_workflow_plain(wf, language="hi"),
+            "plan_mr": describe_workflow_plain(wf, language="mr"),
         }
 
     @app.post("/api/gallery/install/{template_id}", dependencies=[Depends(require_token)])
@@ -285,6 +286,7 @@ def create_app(
             "risk_summary": compute_risk_summary(wf),
             "plan_en": describe_workflow_plain(wf, language="en"),
             "plan_hi": describe_workflow_plain(wf, language="hi"),
+            "plan_mr": describe_workflow_plain(wf, language="mr"),
         }
 
     @app.delete("/api/workflows/{workflow_id}", dependencies=[Depends(require_token)])
@@ -331,6 +333,7 @@ def create_app(
             "risk_summary": compute_risk_summary(updated),
             "plan_en": describe_workflow_plain(updated, language="en"),
             "plan_hi": describe_workflow_plain(updated, language="hi"),
+            "plan_mr": describe_workflow_plain(updated, language="mr"),
         }
 
     # --- Settings & providers (zero secrets stored or returned) ---
@@ -730,7 +733,7 @@ def create_app(
         if not log_path.is_file():
             raise HTTPException(status_code=404, detail="Run log not found.")
         entries = RunJournal(log_path, run_id, "unknown").read_entries()
-        use_lang = "hi" if lang == "hi" else "en"
+        use_lang = lang if lang in ALLOWED_LANGUAGES else "en"
         return {"run_id": run_id, "language": use_lang, "entries": entries, "lines": format_log_lines(entries, use_lang)}
 
     @app.post("/api/runs/{run_id}/approve", dependencies=[Depends(require_token)])

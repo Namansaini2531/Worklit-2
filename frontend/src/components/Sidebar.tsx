@@ -6,6 +6,7 @@ import {
   Zap,
 } from "lucide-react";
 import type { Language, NavModule } from "../types";
+import { tr } from "../i18n";
 
 interface SidebarProps {
   active: NavModule;
@@ -30,13 +31,35 @@ const LABELS: Record<Language, Record<NavModule, string>> = {
     gallery: "गैलरी",
     settings: "सेटिंग्स",
   },
+  mr: {
+    new: "नवीन वर्कफ्लो",
+    workflows: "माझे वर्कफ्लो",
+    triggers: "ट्रिगर",
+    gallery: "गॅलरी",
+    settings: "सेटिंग्ज",
+  },
 };
 
 function WorkletMark() {
   return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <rect x="3" y="3" width="18" height="18" rx="5" stroke="currentColor" strokeWidth="1.6" />
-      <path d="M7 9l2.6 6L12 10.5L14.4 15L17 9" stroke="var(--accent)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect
+        x="2.5"
+        y="2.5"
+        width="19"
+        height="19"
+        rx="6"
+        fill="var(--accent-soft)"
+        stroke="var(--border-strong)"
+        strokeWidth="1.4"
+      />
+      <path
+        d="M6.8 9.2L9.4 15L12 10.4L14.6 15L17.2 9.2"
+        stroke="var(--accent)"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
@@ -49,7 +72,8 @@ export function Sidebar({
   onLanguageChange,
 }: SidebarProps) {
   const copy = LABELS[language];
-  const isHi = language === "hi";
+  const nextLang: Language = language === "en" ? "hi" : language === "hi" ? "mr" : "en";
+  const compactBadge = language === "en" ? "EN" : language === "hi" ? "हिं" : "मरा";
   const items: Array<{ id: NavModule; Icon: typeof PlusCircle }> = [
     { id: "new", Icon: PlusCircle },
     { id: "workflows", Icon: FolderKanban },
@@ -79,7 +103,7 @@ export function Sidebar({
             title={collapsed ? copy[id] : undefined}
             aria-label={copy[id]}
           >
-            <Icon size={16} strokeWidth={1.6} />
+            <Icon size={18} strokeWidth={1.75} />
             <span className="nav-label" aria-hidden={collapsed}>
               {copy[id]}
             </span>
@@ -92,13 +116,13 @@ export function Sidebar({
           <button
             type="button"
             className="lang-compact-btn"
-            onClick={() => onLanguageChange(language === "en" ? "hi" : "en")}
-            title={isHi ? "Switch to English" : "हिन्दी में बदलें"}
-            aria-label={isHi ? "Switch to English" : "Switch to Hindi"}
+            onClick={() => onLanguageChange(nextLang)}
+            title={tr(language, "हिन्दी में बदलें", "मराठीत बदला", "Switch to English")}
+            aria-label={tr(language, "Switch to Hindi", "Switch to Marathi", "Switch to English")}
             aria-hidden={!collapsed}
             tabIndex={collapsed ? 0 : -1}
           >
-            {language === "en" ? "EN" : "हिं"}
+            {compactBadge}
           </button>
 
           <div
@@ -122,6 +146,14 @@ export function Sidebar({
               tabIndex={collapsed ? -1 : 0}
             >
               हिन्दी
+            </button>
+            <button
+              type="button"
+              className={language === "mr" ? "active" : ""}
+              onClick={() => onLanguageChange("mr")}
+              tabIndex={collapsed ? -1 : 0}
+            >
+              मराठी
             </button>
           </div>
         </div>

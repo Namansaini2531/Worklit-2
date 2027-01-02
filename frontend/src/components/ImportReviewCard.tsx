@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ShieldAlert } from "lucide-react";
 import type { Language, StagedImportReview } from "../types";
+import { tr } from "../i18n";
 
 interface ImportReviewCardProps {
   review: StagedImportReview;
@@ -10,11 +11,11 @@ interface ImportReviewCardProps {
   onCancel: () => Promise<void>;
 }
 
-const SOURCE_LABELS: Record<string, { en: string; hi: string }> = {
-  known_folder: { en: "Known folder", hi: "ज्ञात फ़ोल्डर" },
-  ranked_folder: { en: "Matched by files", hi: "फ़ाइलों से मिला" },
-  fallback_allowed: { en: "Confirm folder", hi: "फ़ोल्डर की पुष्टि करें" },
-  unbound: { en: "Not mapped yet", hi: "अभी मैप नहीं" },
+const SOURCE_LABELS: Record<string, { en: string; hi: string; mr: string }> = {
+  known_folder: { en: "Known folder", hi: "ज्ञात फ़ोल्डर", mr: "ओळखीचा फोल्डर" },
+  ranked_folder: { en: "Matched by files", hi: "फ़ाइलों से मिला", mr: "फाइल्सवरून जुळले" },
+  fallback_allowed: { en: "Confirm folder", hi: "फ़ोल्डर की पुष्टि करें", mr: "फोल्डरची खात्री करा" },
+  unbound: { en: "Not mapped yet", hi: "अभी मैप नहीं", mr: "अजून जोडलेले नाही" },
 };
 
 export function ImportReviewCard({
@@ -24,7 +25,6 @@ export function ImportReviewCard({
   onAccept,
   onCancel,
 }: ImportReviewCardProps) {
-  const isHi = language === "hi";
   const [bindings, setBindings] = useState<Record<string, string>>(() => {
     const init: Record<string, string> = {};
     for (const role of Object.keys(review.roles)) {
@@ -40,9 +40,9 @@ export function ImportReviewCard({
     <div className="approval-box" style={{ marginBottom: 20 }} role="region" aria-label="Import permission review">
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 500 }}>
-          <ShieldAlert size={16} strokeWidth={1.6} />
+          <ShieldAlert size={18} strokeWidth={1.75} />
           <span>
-            {isHi ? "आयात अनुमति समीक्षा:" : "Review package permissions:"} {review.manifest.name}
+            {tr(language, "Review package permissions:", "आयात अनुमति समीक्षा:", "पॅकेज परवानग्या तपासा:")} {review.manifest.name}
           </span>
           <span className="badge mono">v{review.manifest.version}</span>
         </div>
@@ -58,7 +58,7 @@ export function ImportReviewCard({
 
       <div className="diff-box" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         <div>
-          <strong>{isHi ? "चेकसम और स्कीमा सत्यापित।" : "Checksums and schema verified."}</strong>{" "}
+          <strong>{tr(language, "Checksums and schema verified.", "चेकसम और स्कीमा सत्यापित।", "चेकसम आणि स्कीमा प्रमाणित.")}</strong>{" "}
           <span className="muted mono">
             {review.files.length} files · {review.risk_summary.step_count} steps · {review.risk_summary.approval_steps} approval gates
           </span>
@@ -75,9 +75,12 @@ export function ImportReviewCard({
         <div className="diff-box" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
             <span style={{ fontWeight: 500, fontSize: 12 }}>
-              {isHi
-                ? "इस PC के लिए स्वचालित अनुकूलन (बिना AI — workflow.json सुरक्षित)"
-                : "Deterministic PC adaptation (offline, zero AI — workflow.json unchanged)"}
+              {tr(
+                language,
+                "Deterministic PC adaptation (offline, zero AI — workflow.json unchanged)",
+                "इस PC के लिए स्वचालित अनुकूलन (बिना AI — workflow.json सुरक्षित)",
+                "या PC साठी स्वयंचलित जुळवणी (AI शिवाय — workflow.json अबाधित)"
+              )}
             </span>
             <span className="badge mono">
               {adapt.system_summary.os} · {adapt.system_summary.ram_total_gb} GB RAM
@@ -113,7 +116,7 @@ export function ImportReviewCard({
       {Object.keys(review.roles).length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <div style={{ fontSize: 12, fontWeight: 500 }}>
-            {isHi ? "इस PC पर फ़ोल्डर मैप करें:" : "Map package roles to folders on this PC:"}
+            {tr(language, "Map package roles to folders on this PC:", "इस PC पर फ़ोल्डर मैप करें:", "या PC वरील फोल्डर्स जोडा:")}
           </div>
           {Object.entries(review.roles).map(([role, spec]) => {
             const res = adapt?.role_resolutions[role];
@@ -126,7 +129,7 @@ export function ImportReviewCard({
                     {res?.onedrive_redirected && <span className="badge">OneDrive</span>}
                     {srcLabel && (
                       <span className={`badge ${res?.needs_confirmation ? "risk-medium" : "status-ok"}`}>
-                        {isHi ? srcLabel.hi : srcLabel.en}
+                        {tr(language, srcLabel.en, srcLabel.hi, srcLabel.mr)}
                         {res && res.source === "ranked_folder" ? ` (${Math.round(res.confidence * 100)}%)` : ""}
                       </span>
                     )}
@@ -165,10 +168,10 @@ export function ImportReviewCard({
 
       <div className="toolbar-group">
         <button type="button" className="btn btn-sm btn-primary" onClick={() => void onCancel()}>
-          {isHi ? "रद्द करें (डिफ़ॉल्ट)" : "Cancel (default)"}
+          {tr(language, "Cancel (default)", "रद्द करें (डिफ़ॉल्ट)", "रद्द करा (डिफॉल्ट)")}
         </button>
         <button type="button" className="btn btn-sm btn-danger" onClick={() => void onAccept(bindings)}>
-          {isHi ? "अनुमति स्वीकार कर इंस्टॉल करें" : "Accept permissions and install"}
+          {tr(language, "Accept permissions and install", "अनुमति स्वीकार कर इंस्टॉल करें", "परवानगी देऊन इंस्टॉल करा")}
         </button>
       </div>
     </div>

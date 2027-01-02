@@ -37,7 +37,7 @@
     },
     "language": {
       "type": "string",
-      "enum": ["en", "hi"]
+      "enum": ["en", "hi", "mr"]
     },
     "roles": {
       "type": "object",

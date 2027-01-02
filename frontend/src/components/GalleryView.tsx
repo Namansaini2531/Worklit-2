@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Download, Eye, Link2, Search } from "lucide-react";
 import type { Language, TemplateSummary } from "../types";
+import { tr } from "../i18n";
 
 interface GalleryViewProps {
   language: Language;
@@ -10,17 +11,16 @@ interface GalleryViewProps {
 }
 
 const CATEGORIES = [
-  { id: "all", en: "All", hi: "सभी" },
-  { id: "submission", en: "Submission", hi: "सबमिशन" },
-  { id: "organization", en: "Organization", hi: "व्यवस्थित करें" },
-  { id: "chained", en: "Chained", hi: "श्रृंखलाबद्ध" },
-  { id: "study", en: "Study", hi: "अध्ययन" },
+  { id: "all", en: "All", hi: "सभी", mr: "सर्व" },
+  { id: "submission", en: "Submission", hi: "सबमिशन", mr: "सबमिशन" },
+  { id: "organization", en: "Organization", hi: "व्यवस्थित करें", mr: "व्यवस्थापन" },
+  { id: "chained", en: "Chained", hi: "श्रृंखलाबद्ध", mr: "साखळी" },
+  { id: "study", en: "Study", hi: "अध्ययन", mr: "अभ्यास" },
 ];
 
 export function GalleryView({ language, templates, onInstall, onPreview }: GalleryViewProps) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
-  const isHi = language === "hi";
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -40,11 +40,14 @@ export function GalleryView({ language, templates, onInstall, onPreview }: Galle
     <div className="page-scroll">
       <div className="page-header">
         <div>
-          <h1 className="page-title">{isHi ? "गैलरी" : "Gallery"}</h1>
+          <h1 className="page-title">{tr(language, "Gallery", "गैलरी", "गॅलरी")}</h1>
           <p className="page-subtitle">
-            {isHi
-              ? "पहले से सत्यापित स्थानीय वर्कफ़्लो — बिना API कुंजी के डेमो और चेनिंग तैयार।"
-              : "Bundled local workflows ready to preview or install into My workflows."}
+            {tr(
+              language,
+              "Bundled local workflows ready to preview or install into My workflows.",
+              "पहले से सत्यापित स्थानीय वर्कफ़्लो — बिना API कुंजी के डेमो और चेनिंग तैयार।",
+              "पूर्व-प्रमाणित स्थानिक वर्कफ्लो — प्रीव्यू करा किंवा माझे वर्कफ्लो मध्ये इंस्टॉल करा."
+            )}
           </p>
         </div>
       </div>
@@ -52,14 +55,14 @@ export function GalleryView({ language, templates, onInstall, onPreview }: Galle
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center", marginBottom: 20 }}>
         <div style={{ position: "relative", width: 280, display: "flex", alignItems: "center" }}>
           <Search
-            size={15}
-            strokeWidth={1.6}
+            size={17}
+            strokeWidth={1.75}
             style={{ position: "absolute", left: 12, color: "var(--ink-muted)" }}
           />
           <input
             className="input"
-            style={{ width: "100%", paddingLeft: 36 }}
-            placeholder={isHi ? "खोजें" : "Search"}
+            style={{ width: "100%", paddingLeft: 38 }}
+            placeholder={tr(language, "Search", "खोजें", "शोधा")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -73,7 +76,7 @@ export function GalleryView({ language, templates, onInstall, onPreview }: Galle
               className={`btn btn-sm ${category === cat.id ? "btn-primary" : "btn-quiet"}`}
               onClick={() => setCategory(cat.id)}
             >
-              {isHi ? cat.hi : cat.en}
+              {tr(language, cat.en, cat.hi, cat.mr)}
             </button>
           ))}
         </div>
@@ -81,7 +84,12 @@ export function GalleryView({ language, templates, onInstall, onPreview }: Galle
 
       {filtered.length === 0 ? (
         <div className="empty-state">
-          {isHi ? "कोई मेल खाने वाला वर्कफ़्लो नहीं मिला।" : "No bundled workflows match your search."}
+          {tr(
+            language,
+            "No bundled workflows match your search.",
+            "कोई मेल खाने वाला वर्कफ़्लो नहीं मिला।",
+            "तुमच्या शोधाशी जुळणारे कोणतेही वर्कफ्लो सापडले नाहीत."
+          )}
         </div>
       ) : (
         <div className="card-grid">
@@ -102,7 +110,7 @@ export function GalleryView({ language, templates, onInstall, onPreview }: Galle
                   <span className="badge mono">{tpl.risk_summary.approval_steps} approvals</span>
                   {isChained && (
                     <span className="badge">
-                      <Link2 size={12} strokeWidth={1.6} />
+                      <Link2 size={14} strokeWidth={1.75} />
                       chained
                     </span>
                   )}
@@ -119,12 +127,12 @@ export function GalleryView({ language, templates, onInstall, onPreview }: Galle
                 </div>
                 <div className="card-actions">
                   <button type="button" className="btn btn-sm btn-primary" onClick={() => void onInstall(tpl.id)}>
-                    <Download size={14} strokeWidth={1.6} />
-                    {isHi ? "इंस्टॉल करें" : "Install"}
+                    <Download size={16} strokeWidth={1.75} />
+                    {tr(language, "Install", "इंस्टॉल करें", "इंस्टॉल करा")}
                   </button>
                   <button type="button" className="btn btn-sm btn-quiet" onClick={() => void onPreview(tpl.id)}>
-                    <Eye size={14} strokeWidth={1.6} />
-                    {isHi ? "प्रीव्यू" : "Preview"}
+                    <Eye size={16} strokeWidth={1.75} />
+                    {tr(language, "Preview", "प्रीव्यू", "प्रीव्यू")}
                   </button>
                 </div>
               </div>

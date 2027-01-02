@@ -23,12 +23,14 @@ class PlanResult:
     repaired: bool
     attempts: int
     risk_summary: dict[str, Any]
+    plan_mr: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "workflow": self.workflow,
             "plan_en": self.plan_en,
             "plan_hi": self.plan_hi,
+            "plan_mr": self.plan_mr or describe_workflow_plain(self.workflow, language="mr"),
             "repaired": self.repaired,
             "attempts": self.attempts,
             "risk_summary": self.risk_summary,
@@ -43,6 +45,7 @@ class EditResult:
     plan_hi: str
     repaired: bool
     attempts: int
+    plan_mr: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -50,6 +53,7 @@ class EditResult:
             "diff": self.diff,
             "plan_en": self.plan_en,
             "plan_hi": self.plan_hi,
+            "plan_mr": self.plan_mr or describe_workflow_plain(self.workflow, language="mr"),
             "repaired": self.repaired,
             "attempts": self.attempts,
         }
@@ -114,16 +118,17 @@ def draft_workflow(
     available_roles: list[str] | None = None,
     timeout_s: float = 45.0,
 ) -> PlanResult:
-    """Turn English or Hindi user text into a validated workflow + plain-language plan."""
+    """Turn English, Hindi, or Marathi user text into a validated workflow + plain-language plan."""
     if not user_request.strip():
         raise SchemaValidationError("Workflow request cannot be empty.")
-    lang = "hi" if language == "hi" else "en"
+    lang = language if language in {"en", "hi", "mr"} else "en"
     messages = build_planner_messages(user_request, language=lang, available_roles=available_roles)
     compiled, repaired, attempts = _draft_with_single_repair(adapter, messages, timeout_s=timeout_s)
     return PlanResult(
         workflow=compiled,
         plan_en=describe_workflow_plain(compiled, language="en"),
         plan_hi=describe_workflow_plain(compiled, language="hi"),
+        plan_mr=describe_workflow_plain(compiled, language="mr"),
         repaired=repaired,
         attempts=attempts,
         risk_summary=compute_risk_summary(compiled),
@@ -141,7 +146,7 @@ def edit_workflow_with_model(
     """Apply a chat edit to an existing workflow, returning a new version and permission diff."""
     if not edit_instruction.strip():
         raise SchemaValidationError("Edit instruction cannot be empty.")
-    lang = "hi" if language == "hi" else current_workflow.get("language", "en")
+    lang = language if language in {"en", "hi", "mr"} else current_workflow.get("language", "en")
     messages = build_edit_messages(current_workflow, edit_instruction, language=lang)
     updated, repaired, attempts = _draft_with_single_repair(adapter, messages, timeout_s=timeout_s)
 
@@ -158,6 +163,7 @@ def edit_workflow_with_model(
         diff=diff,
         plan_en=describe_workflow_plain(updated, language="en"),
         plan_hi=describe_workflow_plain(updated, language="hi"),
+        plan_mr=describe_workflow_plain(updated, language="mr"),
         repaired=repaired,
         attempts=attempts,
     )
@@ -206,17 +212,40 @@ _STEP_PLAIN_HI: dict[str, str] = {
 }
 
 
+_STEP_PLAIN_MR: dict[str, str] = {
+    "scan_folder": "'{folder}' फोल्डर स्कॅन करून फाइल्सची नावे, आकार आणि तारखांची यादी करा.",
+    "find_files": "'{folder}' फोल्डरमध्ये जुळणाऱ्या फाइल्स शोधा.",
+    "read_snippet": "'{path}' मधून लहान भाग अविश्वसनीय डेटा म्हणून वाचा.",
+    "check_rubric": "गोळा केलेल्या फाइल्स आवश्यक चेकलिस्टनुसार तपासा.",
+    "classify": "AI मॉडेलकडून फाइल्स ठरलेल्या गटांमध्ये विभागा.",
+    "summarise": "AI मॉडेलकडून अविश्वसनीय मजकुराचा सारांश तयार करा.",
+    "rename_copy": "मूळ फाइल न बदलता '{dst_folder}' मध्ये नवीन नावाने प्रती तयार करा.",
+    "move": "फाइल्स परवानगी असलेल्या फोल्डरमध्ये सुरक्षितपणे हलवा (किंवा ट्रॅशमध्ये पाठवा).",
+    "zip": "निवडलेल्या फाइल्स '{dst_zip}' झिपमध्ये पॅक करा.",
+    "write_report": "'{dst_path}' येथे अहवाल फाइल लिहा.",
+    "browser_goto": "ब्राउझरमध्ये परवानगी असलेले '{url}' पृष्ठ उघडा.",
+    "browser_click": "पृष्ठावरील बटन/नियंत्रण ({action_kind}) दाबा.",
+    "browser_fill": "ब्राउझरमध्ये पासवर्ड नसलेले फॉर्म फील्ड भरा.",
+    "browser_upload": "परवानगी असलेल्या वेबसाइटवर '{file}' अपलोड करा.",
+    "browser_download": "'{dst_folder}' मध्ये फाइल डाउनलोड करा.",
+    "browser_verify": "अपेक्षित पृष्ठ किंवा पावतीची खात्री करा.",
+    "approval": "थांबा आणि तुमची स्पष्ट परवानगी घ्या (डिफॉल्ट: नाही).",
+    "run_workflow": "जतन केलेला वर्कफ्लो '{workflow_id}' चालवा.",
+}
+
+
 def describe_workflow_plain(workflow: dict[str, Any], *, language: str = "en") -> str:
     """Render a compiled workflow into readable plain-language steps and permissions."""
     is_hi = language == "hi"
-    templates = _STEP_PLAIN_HI if is_hi else _STEP_PLAIN_EN
+    is_mr = language == "mr"
+    templates = _STEP_PLAIN_MR if is_mr else (_STEP_PLAIN_HI if is_hi else _STEP_PLAIN_EN)
     lines: list[str] = [
         f"{workflow['name']} (v{workflow['version']})"
     ]
     if workflow.get("description"):
         lines.append(workflow["description"])
     lines.append("")
-    lines.append("चरण:" if is_hi else "Steps:")
+    lines.append("टप्पे:" if is_mr else ("चरण:" if is_hi else "Steps:"))
 
     for idx, step in enumerate(workflow["steps"], start=1):
         params = step["params"]
@@ -232,11 +261,15 @@ def describe_workflow_plain(workflow: dict[str, Any], *, language: str = "en") -
             "workflow_id": params.get("workflow_id", ""),
         }
         if step["type"] == "move" and params.get("to_trash"):
-            desc = "फ़ाइल को Kitbag ट्रैश में भेजें।" if is_hi else "Move file to Kitbag trash."
+            desc = (
+                "फाइल Kitbag ट्रॅशमध्ये हलवा."
+                if is_mr
+                else ("फ़ाइल को Kitbag ट्रैश में भेजें।" if is_hi else "Move file to Kitbag trash.")
+            )
         else:
             desc = step.get("label") or templates[step["type"]].format(**safe_params)
         approval_tag = (
-            (" [अनुमति आवश्यक]" if is_hi else " [approval required]")
+            (" [परवानगी आवश्यक]" if is_mr else (" [अनुमति आवश्यक]" if is_hi else " [approval required]"))
             if step.get("requires_approval")
             else ""
         )
@@ -244,7 +277,14 @@ def describe_workflow_plain(workflow: dict[str, Any], *, language: str = "en") -
 
     perms = workflow["permissions"]
     lines.append("")
-    if is_hi:
+    if is_mr:
+        lines.append(
+            f"परवानग्या — वाचन: {perms['read_roles'] or ['काही नाही']}, "
+            f"लेखन: {perms['write_roles'] or ['काही नाही']}, "
+            f"डोमेन: {perms['network_domains'] or ['काही नाही']}, "
+            f"बाह्य क्रिया: {perms['external_actions'] or ['काही नाही']}"
+        )
+    elif is_hi:
         lines.append(
             f"अनुमतियाँ — पढ़ना: {perms['read_roles'] or ['कोई नहीं']}, "
             f"लिखना: {perms['write_roles'] or ['कोई नहीं']}, "

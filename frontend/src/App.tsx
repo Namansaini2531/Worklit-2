@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, openRunSocket } from "./api";
+import { pickLocalizedMessage, pickPlanText } from "./i18n";
 import { GalleryView } from "./components/GalleryView";
 import { MyWorkflowsView } from "./components/MyWorkflowsView";
 import { Navbar, type ThemeMode } from "./components/Navbar";
@@ -175,7 +176,7 @@ export function App() {
         {
           id: "tpl-load",
           role: "assistant",
-          text: settings.language === "hi" ? res.plan_hi : res.plan_en,
+          text: pickPlanText(res, settings.language),
         },
       ]);
       setNav("new");
@@ -197,7 +198,7 @@ export function App() {
         {
           id: "a1",
           role: "assistant",
-          text: settings.language === "hi" ? res.plan_hi : res.plan_en,
+          text: pickPlanText(res, settings.language),
           repaired: res.repaired,
         },
       ]);
@@ -338,7 +339,7 @@ export function App() {
         if (runMeta) {
           const wfRes = await api.getWorkflow(runMeta.workflow_id);
           setActiveWorkflow(wfRes.workflow);
-          setChatMessages([{ id: "log-ctx", role: "assistant", text: settings.language === "hi" ? wfRes.plan_hi : wfRes.plan_en }]);
+          setChatMessages([{ id: "log-ctx", role: "assistant", text: pickPlanText(wfRes, settings.language) }]);
         }
       }
       setNav("new");
@@ -357,7 +358,7 @@ export function App() {
         {
           id: `edit-${id}`,
           role: "assistant",
-          text: settings.language === "hi" ? res.plan_hi : res.plan_en,
+          text: pickPlanText(res, settings.language),
         },
       ]);
       setNav("new");
@@ -420,12 +421,27 @@ export function App() {
     }
   };
 
+  const exitViewer = () => {
+    socketRef.current?.close();
+    socketRef.current = null;
+    setActiveWorkflow(null);
+    setChatMessages([]);
+    setActiveRun(null);
+    setLogEntries([]);
+    setLatestDiff(null);
+  };
+
   return (
     <div className={`app-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
       <Sidebar
         active={nav}
         collapsed={sidebarCollapsed}
-        onSelect={setNav}
+        onSelect={(module) => {
+          setNav(module);
+          if (module === "new") {
+            exitViewer();
+          }
+        }}
         language={settings.language}
         onLanguageChange={(lang) => void handleLanguageChange(lang)}
       />
@@ -444,20 +460,12 @@ export function App() {
           onToggleSidebar={() => setSidebarCollapsed((prev) => !prev)}
           onGoHome={() => {
             setNav("new");
-            setActiveWorkflow(null);
-            setChatMessages([]);
-            setActiveRun(null);
-            setLogEntries([]);
-            setLatestDiff(null);
+            exitViewer();
           }}
           onGoModule={(module) => {
             setNav(module);
             if (module === "new") {
-              setActiveWorkflow(null);
-              setChatMessages([]);
-              setActiveRun(null);
-              setLogEntries([]);
-              setLatestDiff(null);
+              exitViewer();
             }
           }}
           onGoSettings={() => setNav("settings")}
@@ -491,6 +499,7 @@ export function App() {
             logEntries={logEntries}
             latestDiff={latestDiff}
             allowedFolders={settings.allowed_folders}
+            localOnly={settings.local_only}
             planning={planning}
             providerLabel={settings.provider}
             modelName={settings.model}
@@ -498,13 +507,7 @@ export function App() {
             onPlanPrompt={handlePlanPrompt}
             onChatEdit={handleChatEdit}
             onLoadTemplate={handleLoadTemplate}
-            onResetDraft={() => {
-              setActiveWorkflow(null);
-              setChatMessages([]);
-              setActiveRun(null);
-              setLogEntries([]);
-              setLatestDiff(null);
-            }}
+            onResetDraft={exitViewer}
             onSaveWorkflow={handleSaveWorkflow}
             onRunWorkflow={handleRunWorkflow}
             onApprove={handleApprove}
@@ -571,7 +574,7 @@ export function App() {
                 setActiveRun(res.run);
                 const wfRes = await api.getWorkflow(res.run.workflow_id);
                 setActiveWorkflow(wfRes.workflow);
-                setChatMessages([{ id: `trg-${res.run.run_id}`, role: "assistant", text: settings.language === "hi" ? wfRes.plan_hi : wfRes.plan_en }]);
+                setChatMessages([{ id: `trg-${res.run.run_id}`, role: "assistant", text: pickPlanText(wfRes, settings.language) }]);
                 setLogEntries([]);
                 subscribeRun(res.run.run_id);
                 setNav("new");
@@ -619,7 +622,7 @@ export function App() {
             }}
             onTestConnection={async (provider, model, baseUrl) => {
               const res = await api.testProvider({ provider, model, base_url: baseUrl || undefined });
-              return settings.language === "hi" ? res.message_hi : res.message_en;
+              return pickLocalizedMessage(res, settings.language);
             }}
             onListModels={async (provider, baseUrl) => {
               const res = await api.listProviderModels({ provider, base_url: baseUrl || undefined });

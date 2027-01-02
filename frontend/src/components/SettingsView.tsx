@@ -9,6 +9,7 @@ import type {
   ProviderStatus,
   SystemProfile,
 } from "../types";
+import { pickLocalizedMessage, tr } from "../i18n";
 
 interface SettingsViewProps {
   settings: AppSettings;
@@ -63,7 +64,7 @@ export function SettingsView({
   const [fallbackProvider, setFallbackProvider] = useState(settings.provider);
   const [fallbackModel, setFallbackModel] = useState("");
 
-  const isHi = settings.language === "hi";
+  const lang = settings.language;
   const currentProvider = providers.find((p) => p.provider === settings.provider);
   const isLocalProvider = currentProvider?.is_local ?? false;
   const availableModels = modelsByProvider[settings.provider] ?? [];
@@ -74,13 +75,15 @@ export function SettingsView({
 
   const fetchModelsFor = async (provider: string, baseUrl = "") => {
     setLoadingModels(true);
-    setModelsStatus(isHi ? "मॉडल सूची लोड हो रही है..." : "Fetching models from provider...");
+    setModelsStatus(
+      tr(lang, "Fetching models from provider...", "मॉडल सूची लोड हो रही है...", "प्रदात्याकडून मॉडेल्स आणत आहे...")
+    );
     try {
       const res = await onListModels(provider, baseUrl);
       if (res.ok) {
         setModelsByProvider((prev) => ({ ...prev, [provider]: res.models }));
       }
-      setModelsStatus(isHi ? res.message_hi : res.message_en);
+      setModelsStatus(pickLocalizedMessage(res, lang));
       if (res.ok && res.models.length > 0 && provider === fallbackProvider && !fallbackModel) {
         setFallbackModel(res.models[0].id);
       }
@@ -102,9 +105,12 @@ export function SettingsView({
     await onSaveKey(settings.provider, apiKeyInput.trim());
     setApiKeyInput(""); // Never keep key in UI state after saving.
     setKeyFeedback(
-      isHi
-        ? "Windows Credential Manager में सुरक्षित रूप से सहेजी गई।"
-        : "Saved securely in Windows Credential Manager."
+      tr(
+        lang,
+        "Saved securely in Windows Credential Manager.",
+        "Windows Credential Manager में सुरक्षित रूप से सहेजी गई।",
+        "Windows Credential Manager मध्ये सुरक्षितपणे जतन केले."
+      )
     );
     // Auto-discover available models immediately after saving a key.
     await fetchModelsFor(settings.provider, settings.base_url);
@@ -151,21 +157,24 @@ export function SettingsView({
     <div className="page-scroll">
       <div className="page-header">
         <div>
-          <h1 className="page-title">{isHi ? "सेटिंग्स" : "Settings"}</h1>
+          <h1 className="page-title">{tr(lang, "Settings", "सेटिंग्स", "सेटिंग्ज")}</h1>
           <p className="page-subtitle">
-            {isHi
-              ? "API कुंजियाँ केवल Windows Credential Manager में सुरक्षित रखी जाती हैं।"
-              : "API keys are stored in Windows Credential Manager and never returned to this interface."}
+            {tr(
+              lang,
+              "API keys are stored in Windows Credential Manager and never returned to this interface.",
+              "API कुंजियाँ केवल Windows Credential Manager में सुरक्षित रखी जाती हैं।",
+              "API किल्ल्या फक्त Windows Credential Manager मध्ये सुरक्षित ठेवल्या जातात."
+            )}
           </p>
         </div>
       </div>
 
       <div className="settings-grid">
         <section className="settings-section">
-          <h2>{isHi ? "AI प्रदाता और मॉडल चयन" : "AI provider and models"}</h2>
+          <h2>{tr(lang, "AI provider and models", "AI प्रदाता और मॉडल चयन", "AI प्रदाता आणि मॉडेल्स")}</h2>
 
           <div className="field">
-            <label>{isHi ? "प्रदाता चुनें" : "Provider"}</label>
+            <label>{tr(lang, "Provider", "प्रदाता चुनें", "प्रदाता निवडा")}</label>
             <select
               className="select"
               value={settings.provider}
@@ -186,8 +195,8 @@ export function SettingsView({
                 const suffix = info?.is_local
                   ? ""
                   : info?.has_api_key
-                    ? isHi ? " · कुंजी सहेजी गई" : " · key saved"
-                    : isHi ? " · कुंजी नहीं" : " · no key";
+                    ? tr(lang, " · key saved", " · कुंजी सहेजी गई", " · किल्ली जतन")
+                    : tr(lang, " · no key", " · कुंजी नहीं", " · किल्ली नाही");
                 return (
                   <option key={p} value={p}>
                     {PROVIDER_LABELS[p]}{suffix}
@@ -200,16 +209,16 @@ export function SettingsView({
           {!isLocalProvider && (
             <div className="field">
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                <label style={{ margin: 0 }}>{isHi ? "API कुंजी" : "API key"}</label>
+                <label style={{ margin: 0 }}>{tr(lang, "API key", "API कुंजी", "API किल्ली")}</label>
                 {currentProvider?.has_api_key ? (
                   <span className="badge status-ok">
-                    <CheckCircle2 size={12} strokeWidth={1.8} />
-                    {isHi ? "Credential Manager में सहेजी गई" : "Saved in Credential Manager"}
+                    <CheckCircle2 size={14} strokeWidth={1.85} />
+                    {tr(lang, "Saved in Credential Manager", "Credential Manager में सहेजी गई", "Credential Manager मध्ये जतन")}
                   </span>
                 ) : (
                   <span className="badge risk-medium">
                     <span className="badge-dot" />
-                    {isHi ? "सेट नहीं है" : "Not set"}
+                    {tr(lang, "Not set", "सेट नहीं है", "सेट नाही")}
                   </span>
                 )}
               </div>
@@ -219,12 +228,18 @@ export function SettingsView({
                   type="password"
                   placeholder={
                     currentProvider?.has_api_key
-                      ? isHi
-                        ? "•••••••••••• (बदलने के लिए नई कुंजी पेस्ट करें)"
-                        : "•••••••••••• (paste a new key to replace)"
-                      : isHi
-                        ? "सुरक्षित रूप से सहेजने के लिए कुंजी दर्ज करें"
-                        : "Enter key to save securely"
+                      ? tr(
+                          lang,
+                          "•••••••••••• (paste a new key to replace)",
+                          "•••••••••••• (बदलने के लिए नई कुंजी पेस्ट करें)",
+                          "•••••••••••• (बदलण्यासाठी नवीन किल्ली पेस्ट करा)"
+                        )
+                      : tr(
+                          lang,
+                          "Enter key to save securely",
+                          "सुरक्षित रूप से सहेजने के लिए कुंजी दर्ज करें",
+                          "सुरक्षितपणे जतन करण्यासाठी किल्ली टाका"
+                        )
                   }
                   value={apiKeyInput}
                   onChange={(e) => {
@@ -239,8 +254,8 @@ export function SettingsView({
                   onClick={() => void handleSaveKey()}
                 >
                   {currentProvider?.has_api_key
-                    ? isHi ? "कुंजी बदलें" : "Replace key"
-                    : isHi ? "कुंजी सहेजें" : "Save key"}
+                    ? tr(lang, "Replace key", "कुंजी बदलें", "किल्ली बदला")
+                    : tr(lang, "Save key", "कुंजी सहेजें", "किल्ली जतन करा")}
                 </button>
               </div>
               {keyFeedback && (
@@ -251,7 +266,7 @@ export function SettingsView({
 
           {isLocalProvider && (
             <div className="field">
-              <label>{isHi ? "लोकल बेस URL (वैकल्पिक)" : "Local endpoint URL (optional)"}</label>
+              <label>{tr(lang, "Local endpoint URL (optional)", "लोकल बेस URL (वैकल्पिक)", "लोकल बेस URL (ऐच्छिक)")}</label>
               <input
                 className="input mono"
                 placeholder="Default loopback URL"
@@ -263,7 +278,7 @@ export function SettingsView({
 
           <div className="field">
             <label>
-              {isHi ? "उपलब्ध मॉडल (API से)" : "Primary model"}{" "}
+              {tr(lang, "Primary model", "उपलब्ध मॉडल (API से)", "मुख्य मॉडेल")}{" "}
               {modelsStatus && <span className="muted">· {modelsStatus}</span>}
             </label>
             <div className="input-row">
@@ -296,8 +311,8 @@ export function SettingsView({
                 disabled={loadingModels}
                 onClick={() => void fetchModelsFor(settings.provider, settings.base_url)}
               >
-                <RefreshCw size={14} strokeWidth={1.6} />
-                {isHi ? "लोड करें" : "Fetch models"}
+                <RefreshCw size={16} strokeWidth={1.75} />
+                {tr(lang, "Fetch models", "लोड करें", "लोड करा")}
               </button>
             </div>
           </div>
@@ -312,18 +327,21 @@ export function SettingsView({
                 setTestResult(msg);
               }}
             >
-              {isHi ? "कनेक्शन जाँचें" : "Test connection"}
+              {tr(lang, "Test connection", "कनेक्शन जाँचें", "कनेक्शन तपासा")}
             </button>
             {testResult && <span className="secondary" style={{ fontSize: 12 }}>{testResult}</span>}
           </div>
         </section>
 
         <section className="settings-section">
-          <h2>{isHi ? "मॉडल प्राथमिकता और फ़ॉलबैक क्रम" : "Model priority and fallback order"}</h2>
+          <h2>{tr(lang, "Model priority and fallback order", "मॉडल प्राथमिकता और फ़ॉलबैक क्रम", "मॉडेल प्राधान्य व फॉलबॅक क्रम")}</h2>
           <p className="muted" style={{ margin: 0, fontSize: 12 }}>
-            {isHi
-              ? "प्राथमिक मॉडल दर-सीमा (429), टाइमआउट या ऑफ़लाइन होने पर Worklet क्रम से अगले फ़ॉलबैक मॉडल पर स्विच करता है।"
-              : "Requests try routes top-to-bottom. On rate limit (429), outage, or missing key, Worklet falls back to the next route automatically."}
+            {tr(
+              lang,
+              "Requests try routes top-to-bottom. On rate limit (429), outage, or missing key, Worklet falls back to the next route automatically.",
+              "प्राथमिक मॉडल दर-सीमा (429), टाइमआउट या ऑफ़लाइन होने पर Worklet क्रम से अगले फ़ॉलबैक मॉडल पर स्विच करता है।",
+              "प्राथमिक मॉडेल मर्यादा (429), टाइमआउट किंवा ऑफलाइन असल्यास Worklet पुढील मॉडेलकडे आपोआप जातो."
+            )}
           </p>
 
           <div className="folder-chip-list">
@@ -333,7 +351,7 @@ export function SettingsView({
               return (
                 <div className="step-row" key={routeKey} style={{ gridTemplateColumns: "auto minmax(0, 1fr) auto", alignItems: "center" }}>
                   <span className={`badge ${idx === 0 ? "status-ok" : ""}`}>
-                    {idx === 0 ? (isHi ? "प्राथमिक" : "Primary") : `Fallback ${idx}`}
+                    {idx === 0 ? tr(lang, "Primary", "प्राथमिक", "प्राथमिक") : `Fallback ${idx}`}
                   </span>
                   <div style={{ minWidth: 0 }}>
                     <div className="mono" style={{ fontSize: 13 }}>
@@ -361,7 +379,7 @@ export function SettingsView({
                       disabled={idx === 0}
                       onClick={() => void handleMoveRoute(idx, -1)}
                     >
-                      <ArrowUp size={13} strokeWidth={1.6} />
+                      <ArrowUp size={15} strokeWidth={1.75} />
                     </button>
                     <button
                       type="button"
@@ -370,7 +388,7 @@ export function SettingsView({
                       disabled={idx === routes.length - 1}
                       onClick={() => void handleMoveRoute(idx, 1)}
                     >
-                      <ArrowDown size={13} strokeWidth={1.6} />
+                      <ArrowDown size={15} strokeWidth={1.75} />
                     </button>
                     <button
                       type="button"
@@ -379,7 +397,7 @@ export function SettingsView({
                       disabled={routes.length <= 1}
                       onClick={() => void handleRemoveRoute(idx)}
                     >
-                      <Trash2 size={13} strokeWidth={1.6} />
+                      <Trash2 size={15} strokeWidth={1.75} />
                     </button>
                   </div>
                 </div>
@@ -388,7 +406,7 @@ export function SettingsView({
           </div>
 
           <div className="field">
-            <label>{isHi ? "फ़ॉलबैक मॉडल जोड़ें" : "Add fallback model"}</label>
+            <label>{tr(lang, "Add fallback model", "फ़ॉलबैक मॉडल जोड़ें", "फॉलबॅक मॉडेल जोडा")}</label>
             <div className="input-row" style={{ flexWrap: "wrap" }}>
               <select
                 className="select"
@@ -444,19 +462,22 @@ export function SettingsView({
                   )
                 }
               >
-                <Plus size={14} strokeWidth={1.6} />
-                {isHi ? "जोड़ें" : "Add fallback"}
+                <Plus size={16} strokeWidth={1.8} />
+                {tr(lang, "Add fallback", "जोड़ें", "जोडा")}
               </button>
             </div>
           </div>
         </section>
 
         <section className="settings-section">
-          <h2>{isHi ? "अनुमत फ़ोल्डर" : "Allowed folders"}</h2>
+          <h2>{tr(lang, "Allowed folders", "अनुमत फ़ोल्डर", "परवानगी असलेले फोल्डर्स")}</h2>
           <p className="muted" style={{ margin: 0, fontSize: 12 }}>
-            {isHi
-              ? "वर्कफ़्लो केवल इन्हीं फ़ोल्डरों के भीतर फ़ाइलों को पढ़ या बदल सकते हैं।"
-              : "Worklet's path sandbox refuses any path or symlink escaping these folders."}
+            {tr(
+              lang,
+              "Worklet's path sandbox refuses any path or symlink escaping these folders.",
+              "वर्कफ़्लो केवल इन्हीं फ़ोल्डरों के भीतर फ़ाइलों को पढ़ या बदल सकते हैं।",
+              "वर्कफ्लो फक्त या फोल्डर्समधील फाइल्स वाचू किंवा बदलू शकतात."
+            )}
           </p>
           <div className="input-row">
             <input
@@ -466,8 +487,8 @@ export function SettingsView({
               onChange={(e) => setFolderInput(e.target.value)}
             />
             <button type="button" className="btn" onClick={() => void handleAddFolder()}>
-              <Plus size={14} strokeWidth={1.6} />
-              {isHi ? "जोड़ें" : "Add"}
+              <Plus size={16} strokeWidth={1.8} />
+              {tr(lang, "Add", "जोड़ें", "जोडा")}
             </button>
           </div>
           <div className="folder-chip-list">
@@ -486,7 +507,7 @@ export function SettingsView({
                       })
                     }
                   >
-                    <Trash2 size={13} strokeWidth={1.6} />
+                    <Trash2 size={15} strokeWidth={1.75} />
                   </button>
                 </div>
               ))
@@ -495,15 +516,18 @@ export function SettingsView({
         </section>
 
         <section className="settings-section">
-          <h2>{isHi ? "ब्राउज़र, भाषा और गोपनीयता" : "Browser, language, and privacy"}</h2>
+          <h2>{tr(lang, "Browser, language, and privacy", "ब्राउज़र, भाषा और गोपनीयता", "ब्राउझर, भाषा आणि गोपनीयता")}</h2>
 
           <div className="switch-row">
             <div>
-              <div style={{ fontWeight: 500 }}>{isHi ? "ब्राउज़र मोड" : "Browser mode"}</div>
+              <div style={{ fontWeight: 500 }}>{tr(lang, "Browser mode", "ब्राउज़र मोड", "ब्राउझर मोड")}</div>
               <div className="muted" style={{ fontSize: 12 }}>
-                {isHi
-                  ? "Auto ज़रूरत पर विंडो खोलता है और फिर पृष्ठभूमि में लौटता है।"
-                  : "Auto runs headless and opens Edge visibly only when a human check or Watch requires it."}
+                {tr(
+                  lang,
+                  "Auto runs headless and opens Edge visibly only when a human check or Watch requires it.",
+                  "Auto ज़रूरत पर विंडो खोलता है और फिर पृष्ठभूमि में लौटता है।",
+                  "Auto गरज असेल तेव्हाच विंडो उघडतो आणि नंतर बॅकग्राउंडला परत जातो."
+                )}
               </div>
             </div>
             <select
@@ -519,7 +543,7 @@ export function SettingsView({
 
           <div className="switch-row">
             <div>
-              <div style={{ fontWeight: 500 }}>{isHi ? "भाषा" : "Language"}</div>
+              <div style={{ fontWeight: 500 }}>{tr(lang, "Language", "भाषा", "भाषा")}</div>
             </div>
             <select
               className="select"
@@ -528,16 +552,20 @@ export function SettingsView({
             >
               <option value="en">English</option>
               <option value="hi">हिन्दी</option>
+              <option value="mr">मराठी</option>
             </select>
           </div>
 
           <div className="switch-row">
             <div>
-              <div style={{ fontWeight: 500 }}>{isHi ? "लोकल-ओनली मोड" : "Local-only mode"}</div>
+              <div style={{ fontWeight: 500 }}>{tr(lang, "Local-only mode", "लोकल-ओनली मोड", "फक्त-लोकल मोड")}</div>
               <div className="muted" style={{ fontSize: 12 }}>
-                {isHi
-                  ? "चालू होने पर क्लाउड AI प्रदाता ब्लॉक रहते हैं।"
-                  : "Blocks cloud model providers and allows only loopback Ollama or LM Studio."}
+                {tr(
+                  lang,
+                  "Blocks cloud model providers and allows only loopback Ollama or LM Studio.",
+                  "चालू होने पर क्लाउड AI प्रदाता ब्लॉक रहते हैं।",
+                  "सुरू असल्यास क्लाउड AI प्रदाते बंद राहतात."
+                )}
               </div>
             </div>
             <input
@@ -550,7 +578,7 @@ export function SettingsView({
         </section>
 
         <section className="settings-section">
-          <h2>{isHi ? "सिस्टम प्रोफ़ाइल और डेमो डेटा" : "System profile and demo workspace"}</h2>
+          <h2>{tr(lang, "System profile and demo workspace", "सिस्टम प्रोफ़ाइल और डेमो डेटा", "सिस्टम प्रोफाइल आणि डेमो डेटा")}</h2>
           {systemProfile ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 12 }}>
               <div className="mono">
@@ -575,7 +603,7 @@ export function SettingsView({
                       })
                     }
                   >
-                    {isHi ? "यह मॉडल चुनें" : "Use suggested model"}
+                    {tr(lang, "Use suggested model", "यह मॉडल चुनें", "हे मॉडेल निवडा")}
                   </button>
                 </div>
                 <div className="muted" style={{ marginTop: 4 }}>{systemProfile.model_profile.recommendation}</div>
@@ -594,7 +622,7 @@ export function SettingsView({
           )}
 
           <div className="field" style={{ marginTop: 6 }}>
-            <label>{isHi ? "सिंथेटिक डेमो फ़ाइलें बनाएँ" : "Generate synthetic demo workspace"}</label>
+            <label>{tr(lang, "Generate synthetic demo workspace", "सिंथेटिक डेमो फ़ाइलें बनाएँ", "कृत्रिम डेमो फाइल्स तयार करा")}</label>
             <div className="input-row">
               <input
                 className="input mono"
@@ -610,7 +638,7 @@ export function SettingsView({
                   if (target) void onGenerateDemo(target, renamedDemo);
                 }}
               >
-                {isHi ? "डेमो डेटा बनाएँ" : "Generate demo"}
+                {tr(lang, "Generate demo", "डेमो डेटा बनाएँ", "डेमो तयार करा")}
               </button>
             </div>
             <label style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 400 }}>
@@ -620,22 +648,25 @@ export function SettingsView({
                 onChange={(e) => setRenamedDemo(e.target.checked)}
               />
               <span>
-                {isHi
-                  ? "बदले हुए नाम वाला लैब फ़ोल्डर बनाएँ (रैंडम लेआउट डेमो)"
-                  : "Create renamed lab folder (CS2027_Lab_Submissions_Renamed)"}
+                {tr(
+                  lang,
+                  "Create renamed lab folder (CS2027_Lab_Submissions_Renamed)",
+                  "बदले हुए नाम वाला लैब फ़ोल्डर बनाएँ (रैंडम लेआउट डेमो)",
+                  "बदललेल्या नावाचा लॅब फोल्डर तयार करा (लेआउट डेमो)"
+                )}
               </span>
             </label>
           </div>
         </section>
 
         <section className="settings-section">
-          <h2>{isHi ? "रखरखाव" : "Maintenance"}</h2>
+          <h2>{tr(lang, "Maintenance", "रखरखाव", "देखभाल")}</h2>
           <div className="toolbar-group">
             <button type="button" className="btn btn-quiet" onClick={() => void onClearLogs()}>
-              {isHi ? "लॉग साफ़ करें" : "Clear logs"}
+              {tr(lang, "Clear logs", "लॉग साफ़ करें", "लॉग साफ करा")}
             </button>
             <button type="button" className="btn btn-danger" onClick={() => void onEmptyTrash()}>
-              {isHi ? "ट्रैश खाली करें" : "Empty trash"}
+              {tr(lang, "Empty trash", "ट्रैश खाली करें", "ट्रॅश रिकामा करा")}
             </button>
           </div>
         </section>

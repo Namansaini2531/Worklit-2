@@ -236,7 +236,7 @@ STEP_CATALOGUE: dict[str, StepSpec] = {
         param_schema=_obj_schema(
             {
                 "max_sentences": {"type": "integer", "minimum": 1, "maximum": 12},
-                "language": {"type": "string", "enum": ["en", "hi"]},
+                "language": {"type": "string", "enum": ["en", "hi", "mr"]},
                 "instruction": {"type": "string", "maxLength": 400},
             },
         ),
@@ -319,7 +319,7 @@ STEP_CATALOGUE: dict[str, StepSpec] = {
                 "dst_path": _ROLE_OR_REL,
                 "format": {"type": "string", "enum": ["md", "txt", "json"]},
                 "title": {"type": "string", "maxLength": 120},
-                "language": {"type": "string", "enum": ["en", "hi"]},
+                "language": {"type": "string", "enum": ["en", "hi", "mr"]},
             },
             required=["dst_path"],
         ),
