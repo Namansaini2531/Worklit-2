@@ -53,3 +53,46 @@ def test_api_default_browser_setting(tmp_path: Path) -> None:
 
     bad = client.post("/api/settings", headers=headers, json={"default_browser": "netscape"})
     assert bad.status_code == 422
+
+
+def test_api_open_browser_profile_requires_token_and_uses_dedicated_profile(
+    tmp_path: Path, monkeypatch
+) -> None:
+    import worklet.server as server_mod
+
+    launched: dict[str, object] = {}
+    monkeypatch.setattr(
+        server_mod,
+        "detect_installed_browsers",
+        lambda: [
+            {"id": "msedge", "name": "Microsoft Edge", "path": r"C:\Edge\msedge.exe", "playwright_supported": True}
+        ],
+    )
+    monkeypatch.setattr(
+        server_mod.subprocess,
+        "Popen",
+        lambda args, close_fds=True: launched.update({"args": args, "close_fds": close_fds}),
+    )
+
+    app = create_app(
+        data_dir=str(tmp_path / "app"),
+        launch_token="tok-profile",
+        credentials=CredentialStore(backend=InMemoryCredentialBackend()),
+    )
+    client = TestClient(app)
+
+    assert client.post("/api/browser/open-profile").status_code == 401
+
+    res = client.post(
+        "/api/browser/open-profile",
+        headers={"X-Worklet-Token": "tok-profile"},
+        json={"url": "https://music.youtube.com/"},
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["opened"] is True
+    assert "profiles" in body["profile_dir"]
+    args = launched["args"]
+    assert args[0] == r"C:\Edge\msedge.exe"
+    assert any(a.startswith("--user-data-dir=") for a in args)
+    assert "https://music.youtube.com/" in args

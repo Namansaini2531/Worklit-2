@@ -154,6 +154,11 @@ export const api = {
   getSettings: () => request<AppSettings>("/api/settings"),
   updateSettings: (patch: Partial<AppSettings>) =>
     request<AppSettings>("/api/settings", { method: "POST", body: JSON.stringify(patch) }),
+  openBrowserProfile: (url?: string) =>
+    request<{ opened: boolean; browser_id: string; browser_name: string; profile_dir: string }>(
+      "/api/browser/open-profile",
+      { method: "POST", body: JSON.stringify(url ? { url } : {}) }
+    ),
   providerStatus: () => request<{ providers: ProviderStatus[]; local_only: boolean }>("/api/providers/status"),
   saveProviderKey: (provider: string, api_key: string) =>
     request<{ saved: boolean; provider: string }>("/api/providers/key", {

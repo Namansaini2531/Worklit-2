@@ -28,6 +28,7 @@ interface SettingsViewProps {
   onGenerateDemo: (targetDir: string, renamedLab: boolean) => Promise<void>;
   onClearLogs: () => Promise<void>;
   onEmptyTrash: () => Promise<void>;
+  onOpenBrowserProfile: () => Promise<void>;
 }
 
 const PROVIDER_LABELS: Record<string, string> = {
@@ -49,6 +50,7 @@ export function SettingsView({
   onGenerateDemo,
   onClearLogs,
   onEmptyTrash,
+  onOpenBrowserProfile,
 }: SettingsViewProps) {
   const [apiKeyInput, setApiKeyInput] = useState("");
   const [keyFeedback, setKeyFeedback] = useState<string | null>(null);
@@ -553,6 +555,29 @@ export function SettingsView({
                 );
               })}
             </select>
+          </div>
+
+          <div className="switch-row">
+            <div>
+              <div style={{ fontWeight: 500 }}>
+                {tr(lang, "Browser sign-in profile", "ब्राउज़र साइन-इन प्रोफ़ाइल", "ब्राउझर साइन-इन प्रोफाइल")}
+              </div>
+              <div className="muted" style={{ fontSize: 12 }}>
+                {tr(
+                  lang,
+                  "Sign in once inside Worklet's persistent profile (Chrome/Edge/Brave block automation on your everyday profile). Close the window before running workflows.",
+                  "Worklet की अलग प्रोफ़ाइल में एक बार साइन इन करें (मुख्य प्रोफ़ाइल को ब्राउज़र सुरक्षा कारणों से ब्लॉक करते हैं)। रन से पहले विंडो बंद करें।",
+                  "Worklet च्या स्वतंत्र प्रोफाइलमध्ये एकदा साइन इन करा. वर्कफ्लो चालवण्यापूर्वी ती विंडो बंद करा."
+                )}
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => void onOpenBrowserProfile()}
+            >
+              {tr(lang, "Open profile to sign in", "साइन इन के लिए खोलें", "साइन इनसाठी उघडा")}
+            </button>
           </div>
 
           <div className="switch-row">

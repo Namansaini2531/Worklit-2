@@ -276,7 +276,10 @@ export function PlanPanel({
       : MANUAL_STEP_TYPES.map((type) => ({ type }));
 
   const canUndo =
-    activeRun && !activeRun.dry_run && ["completed", "failed", "cancelled"].includes(activeRun.status);
+    activeRun &&
+    !activeRun.dry_run &&
+    filesTouched.length > 0 &&
+    ["completed", "failed", "cancelled"].includes(activeRun.status);
 
   return (
     <section className="plan-pane" aria-label="Workflow viewer">

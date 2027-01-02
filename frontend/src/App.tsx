@@ -649,6 +649,17 @@ export function App() {
               const res = await api.emptyTrash();
               flash("info", `Removed ${res.removed_items} trash item(s).`);
             }}
+            onOpenBrowserProfile={async () => {
+              try {
+                const res = await api.openBrowserProfile();
+                flash(
+                  "info",
+                  `Opened ${res.browser_name} using Worklet's persistent profile. Sign in once, then close that window before running workflows.`
+                );
+              } catch (err) {
+                flash("error", err instanceof Error ? err.message : "Could not open browser profile.");
+              }
+            }}
           />
         )}
         </div>

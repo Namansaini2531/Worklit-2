@@ -118,12 +118,23 @@ class PlaywrightBrowserBackend(BrowserBackend):
         profile_dir.mkdir(parents=True, exist_ok=True)
         self._domain_guard = domain_guard
         self._pw = sync_playwright().start()
-        self._context = self._pw.chromium.launch_persistent_context(
-            user_data_dir=str(profile_dir),
-            headless=headless,
-            accept_downloads=True,
-            **launch_extra,
-        )
+        try:
+            self._context = self._pw.chromium.launch_persistent_context(
+                user_data_dir=str(profile_dir),
+                headless=headless,
+                accept_downloads=True,
+                **launch_extra,
+            )
+        except Exception as exc:
+            self._pw.stop()
+            self._pw = None
+            msg = str(exc)
+            if "singleton" in msg.lower() or "in use" in msg.lower() or "processsingleton" in msg.lower() or "exitcode=21" in msg.lower():
+                raise WorkletError(
+                    f"Worklet's {browser_name} profile is already open. "
+                    "Close the sign-in window and run the workflow again."
+                ) from exc
+            raise
 
         # Restore cookies from checkpoint if present (session cookies included!).
         if storage_state and storage_state.get("cookies"):
@@ -201,6 +212,10 @@ class PlaywrightBrowserBackend(BrowserBackend):
         assert self._page is not None and self._domain_guard is not None
         self._domain_guard.check_url(url)
         resp = self._page.goto(url, wait_until="domcontentloaded")
+        try:
+            self._page.wait_for_load_state("networkidle", timeout=2500)
+        except Exception:
+            pass  # Streaming/SPA pages may keep background sockets open.
         if resp is not None:
             # Verify final URL after any server redirects.
             self._domain_guard.check_url(self._page.url, is_redirect=(self._page.url != url))
@@ -268,9 +283,14 @@ class PlaywrightBrowserBackend(BrowserBackend):
         elif selector.get("test_id"):
             loc = self._page.get_by_test_id(selector["test_id"])
         elif selector.get("text"):
-            loc = self._page.get_by_text(selector["text"])
+            loc = self._page.get_by_text(selector["text"], exact=False)
         else:
             raise ElementNotFoundError(f"Selector missing role/label/placeholder/test_id/text: {selector!r}")
+
+        try:
+            loc.first.wait_for(state="visible", timeout=min(self._action_timeout_ms, 4000))
+        except Exception:
+            pass
 
         count = loc.count()
         if count == 0:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import html
 import shutil
+import subprocess
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -18,7 +19,7 @@ from starlette.background import BackgroundTask
 from .auth import allowed_origins_for_port, generate_launch_token, is_origin_allowed, verify_token
 from .catalogue import compute_risk_summary, export_catalogue_metadata, validate_and_compile_workflow
 from .config import APP_NAME, APP_VERSION, DEFAULT_HOST, DEFAULT_PORT, ENGINE_NAME, PACKAGE_EXT, SUPPORTED_PACKAGE_EXTS, WorkletPaths, get_project_root
-from .context import collect_system_profile, index_allowed_folders, rank_folder_candidates
+from .context import collect_system_profile, detect_installed_browsers, index_allowed_folders, rank_folder_candidates, resolve_browser_launch_spec
 from .credentials import ALLOWED_PROVIDERS, CredentialStore
 from .db import WorkletDB
 from .demo_data import generate_demo_workspace
@@ -398,6 +399,35 @@ def create_app(
         if "local_only" in payload:
             db.set_setting("local_only", bool(payload["local_only"]))
         return _load_settings()
+
+    @app.post("/api/browser/open-profile", dependencies=[Depends(require_token)])
+    def api_open_browser_profile(payload: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Open the selected browser normally using Worklet's dedicated persistent profile so the user can sign in once."""
+        choice = str(db.get_setting("default_browser", "auto")).lower().strip()
+        browser_id, browser_name, _extra = resolve_browser_launch_spec(choice)
+        installed = {b["id"]: b for b in detect_installed_browsers() if b.get("playwright_supported")}
+        info = installed.get(browser_id)
+        if info is None:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Selected browser '{browser_name}' was not found on this PC. Choose another browser in Settings.",
+            )
+        profile_dir = paths.profiles / browser_id
+        profile_dir.mkdir(parents=True, exist_ok=True)
+        args = [info["path"], f"--user-data-dir={profile_dir}", "--no-first-run"]
+        raw_url = str((payload or {}).get("url") or "").strip()
+        if raw_url.startswith(("https://", "http://127.0.0.1")):
+            args.append(raw_url)
+        try:
+            subprocess.Popen(args, close_fds=True)
+        except OSError as exc:
+            raise HTTPException(status_code=500, detail=f"Could not launch {browser_name}: {exc}") from exc
+        return {
+            "opened": True,
+            "browser_id": browser_id,
+            "browser_name": browser_name,
+            "profile_dir": str(profile_dir),
+        }
 
     @app.get("/api/providers/status", dependencies=[Depends(require_token)])
     def api_providers_status() -> dict[str, Any]:
