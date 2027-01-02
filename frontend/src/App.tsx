@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, openRunSocket } from "./api";
 import { GalleryView } from "./components/GalleryView";
 import { MyWorkflowsView } from "./components/MyWorkflowsView";
+import { Navbar } from "./components/Navbar";
 import { NewWorkflowView } from "./components/NewWorkflowView";
 import { SettingsView } from "./components/SettingsView";
 import { Sidebar } from "./components/Sidebar";
@@ -409,6 +410,34 @@ export function App() {
       />
 
       <main className="main-area">
+        <Navbar
+          language={settings.language}
+          activeNav={nav}
+          activeWorkflow={activeWorkflow}
+          activeRun={activeRun}
+          pendingImport={pendingImport}
+          providerLabel={settings.provider}
+          modelName={settings.model}
+          onGoHome={() => {
+            setNav("new");
+            setActiveWorkflow(null);
+            setChatMessages([]);
+            setActiveRun(null);
+            setLogEntries([]);
+            setLatestDiff(null);
+          }}
+          onGoModule={(module) => {
+            setNav(module);
+            if (module === "new") {
+              setActiveWorkflow(null);
+              setChatMessages([]);
+              setActiveRun(null);
+              setLogEntries([]);
+              setLatestDiff(null);
+            }
+          }}
+          onGoSettings={() => setNav("settings")}
+        />
         {banner && (
           <div style={{ padding: "12px 24px 0" }}>
             <div className={`inline-banner ${banner.kind}`}>

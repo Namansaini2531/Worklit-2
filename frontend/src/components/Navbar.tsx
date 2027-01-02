@@ -1,0 +1,116 @@
+import { ChevronRight } from "lucide-react";
+import type { Language, NavModule, RunRecord, StagedImportReview, Workflow } from "../types";
+
+interface NavbarProps {
+  language: Language;
+  activeNav: NavModule;
+  activeWorkflow: Workflow | null;
+  activeRun: RunRecord | null;
+  pendingImport: StagedImportReview | null;
+  providerLabel: string;
+  modelName: string;
+  onGoHome: () => void;
+  onGoModule: (module: NavModule) => void;
+  onGoSettings: () => void;
+}
+
+const MODULE_LABELS: Record<Language, Record<NavModule, string>> = {
+  en: {
+    new: "New workflow",
+    workflows: "My workflows",
+    gallery: "Gallery",
+    settings: "Settings",
+  },
+  hi: {
+    new: "नया वर्कफ़्लो",
+    workflows: "मेरे वर्कफ़्लो",
+    gallery: "गैलरी",
+    settings: "सेटिंग्स",
+  },
+};
+
+export function Navbar({
+  language,
+  activeNav,
+  activeWorkflow,
+  activeRun,
+  pendingImport,
+  providerLabel,
+  modelName,
+  onGoHome,
+  onGoModule,
+  onGoSettings,
+}: NavbarProps) {
+  const isHi = language === "hi";
+  const moduleLabel = MODULE_LABELS[language][activeNav];
+
+  const showWorkflowCrumb = activeNav === "new" && activeWorkflow !== null;
+  const showRunCrumb = showWorkflowCrumb && activeRun !== null;
+  const showImportCrumb = activeNav === "workflows" && pendingImport !== null;
+
+  return (
+    <header className="top-navbar">
+      <nav className="breadcrumbs" aria-label="Breadcrumb">
+        <button type="button" className="crumb-btn" onClick={onGoHome}>
+          Worklet
+        </button>
+
+        <ChevronRight size={14} strokeWidth={1.6} className="crumb-sep" aria-hidden="true" />
+
+        {showWorkflowCrumb || showImportCrumb ? (
+          <button type="button" className="crumb-btn" onClick={() => onGoModule(activeNav)}>
+            {moduleLabel}
+          </button>
+        ) : (
+          <span className="crumb-current" aria-current="page">
+            {moduleLabel}
+          </span>
+        )}
+
+        {showWorkflowCrumb && activeWorkflow && (
+          <>
+            <ChevronRight size={14} strokeWidth={1.6} className="crumb-sep" aria-hidden="true" />
+            {showRunCrumb ? (
+              <span className="crumb-text">{activeWorkflow.name}</span>
+            ) : (
+              <span className="crumb-current" aria-current="page">
+                {activeWorkflow.name}
+                <span className="crumb-version mono">v{activeWorkflow.version}</span>
+              </span>
+            )}
+          </>
+        )}
+
+        {showRunCrumb && activeRun && (
+          <>
+            <ChevronRight size={14} strokeWidth={1.6} className="crumb-sep" aria-hidden="true" />
+            <span className="crumb-current mono" aria-current="page">
+              {activeRun.run_id}
+            </span>
+          </>
+        )}
+
+        {showImportCrumb && pendingImport && (
+          <>
+            <ChevronRight size={14} strokeWidth={1.6} className="crumb-sep" aria-hidden="true" />
+            <span className="crumb-current" aria-current="page">
+              {isHi ? "आयात समीक्षा" : "Import review"} · {pendingImport.manifest.name}
+            </span>
+          </>
+        )}
+      </nav>
+
+      <button
+        type="button"
+        className="navbar-model-pill mono"
+        onClick={onGoSettings}
+        title={isHi ? "मॉडल सेटिंग्स खोलें" : "Open model settings"}
+      >
+        <span className="navbar-dot" />
+        <span>
+          {providerLabel} / {modelName}
+        </span>
+      </button>
+    </header>
+  );
+}
