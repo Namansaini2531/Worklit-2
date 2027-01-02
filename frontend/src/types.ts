@@ -214,6 +214,43 @@ export interface CatalogueStepSpec {
   reversible: boolean;
 }
 
+export interface MachineRoleResolution {
+  role: string;
+  path: string;
+  source: "known_folder" | "ranked_folder" | "fallback_allowed" | "unbound";
+  confidence: number;
+  needs_confirmation: boolean;
+  onedrive_redirected: boolean;
+  note: string;
+  candidates: Array<{
+    path: string;
+    score: number;
+    matched_hints: string[];
+    file_count: number;
+  }>;
+}
+
+export interface MachineAdaptation {
+  mode: "deterministic";
+  workflow_mutated: boolean;
+  suggested_bindings: Record<string, string>;
+  role_resolutions: Record<string, MachineRoleResolution>;
+  needs_review_count: number;
+  warnings: string[];
+  compatibility: {
+    uses_browser: boolean;
+    edge_detected: boolean;
+    uses_model: boolean;
+    local_only: boolean;
+    uses_mock_portal: boolean;
+  };
+  system_summary: {
+    os: string;
+    ram_total_gb: number;
+    suggested_local_model: string;
+  };
+}
+
 export interface StagedImportReview {
   stage_id: string;
   manifest: {
@@ -231,6 +268,7 @@ export interface StagedImportReview {
   allowed_domains: string[];
   files: string[];
   suggested_bindings: Record<string, string>;
+  machine_adaptation?: MachineAdaptation;
   default_accept: false;
 }
 

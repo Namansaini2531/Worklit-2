@@ -202,9 +202,19 @@ class StagedImport:
     risk_summary: dict[str, Any]
     files: list[str]
 
-    def to_review_dict(self, allowed_folders: list[str] | None = None) -> dict[str, Any]:
-        default_dir = allowed_folders[0] if allowed_folders else ""
-        suggested = {role: default_dir for role in self.workflow["roles"]}
+    def to_review_dict(
+        self,
+        allowed_folders: list[str] | None = None,
+        *,
+        local_only: bool = False,
+    ) -> dict[str, Any]:
+        from .machine_adapter import adapt_workflow_for_machine
+
+        adaptation = adapt_workflow_for_machine(
+            self.workflow,
+            allowed_folders=allowed_folders,
+            local_only=local_only,
+        )
         return {
             "stage_id": self.stage_id,
             "manifest": self.manifest,
@@ -214,7 +224,8 @@ class StagedImport:
             "roles": self.workflow["roles"],
             "allowed_domains": self.workflow["allowed_domains"],
             "files": self.files,
-            "suggested_bindings": suggested,
+            "suggested_bindings": adaptation["suggested_bindings"],
+            "machine_adaptation": adaptation,
             "default_accept": False,
         }
 

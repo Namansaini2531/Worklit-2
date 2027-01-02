@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { Paperclip, Send, Sparkles } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { ArrowUp, Loader2, Plus, Send } from "lucide-react";
 import type {
   CatalogueStepSpec,
   ChatMessage,
@@ -25,6 +25,9 @@ interface NewWorkflowViewProps {
   latestDiff: WorkflowDiff | null;
   allowedFolders: string[];
   planning: boolean;
+  providerLabel: string;
+  modelName: string;
+  onOpenSettings: () => void;
   onPlanPrompt: (prompt: string) => Promise<void>;
   onChatEdit: (instruction: string) => Promise<void>;
   onLoadTemplate: (templateId: string) => Promise<void>;
@@ -39,15 +42,52 @@ interface NewWorkflowViewProps {
   onOpenRunLog: (runId: string) => Promise<void>;
 }
 
+function getGreeting(language: Language): string {
+  const hour = new Date().getHours();
+  if (language === "hi") {
+    if (hour < 12) return "शुभ प्रभात";
+    if (hour < 17) return "शुभ दोपहर";
+    return "शुभ संध्या";
+  }
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+}
+
+function WorkletHeroMark() {
+  return (
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect x="2.5" y="2.5" width="19" height="19" rx="5.5" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M6.8 9l2.7 6L12 10.3L14.5 15L17.2 9" stroke="var(--accent)" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export function NewWorkflowView(props: NewWorkflowViewProps) {
   const [prompt, setPrompt] = useState("");
   const [attachedHint, setAttachedHint] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const isHi = props.language === "hi";
+  const showSlashMenu = prompt.startsWith("/") && !props.activeWorkflow;
+
+  const slashTemplates = useMemo(() => {
+    if (!showSlashMenu) return [];
+    const q = prompt.slice(1).trim().toLowerCase();
+    if (!q) return props.templates;
+    return props.templates.filter(
+      (t) => t.name.toLowerCase().includes(q) || t.id.toLowerCase().includes(q)
+    );
+  }, [prompt, props.templates, showSlashMenu]);
 
   const handleSubmit = async () => {
     const text = prompt.trim();
     if (!text || props.planning) return;
+    if (showSlashMenu && slashTemplates.length > 0) {
+      const target = slashTemplates[0];
+      setPrompt("");
+      await props.onLoadTemplate(target.id);
+      return;
+    }
     const finalPrompt = attachedHint ? `${text}\n(Attached file hint: ${attachedHint})` : text;
     setPrompt("");
     setAttachedHint(null);
@@ -60,102 +100,141 @@ export function NewWorkflowView(props: NewWorkflowViewProps) {
 
   if (!props.activeWorkflow) {
     return (
-      <div className="page-scroll">
-        <div className="home-container">
-          <h1 className="home-title">
-            {isHi ? "अपना वर्कफ़्लो बनाएँ" : "Build a workflow"}
-          </h1>
-          <p className="home-desc">
-            {isHi
-              ? "अपना बार-बार होने वाला काम लिखें। Worklet एक जाँचने योग्य, अनुमति-आधारित और Undo करने योग्य योजना बनाता है।"
-              : "Describe a repeated chore in plain English or Hindi. Worklet drafts a validated, permission-gated plan that never runs raw shell code."}
-          </p>
+      <div className="page-scroll home-scroll">
+        <div className="home-hero">
+          <div className="home-greeting-row">
+            <WorkletHeroMark />
+            <h1 className="home-greeting">{getGreeting(props.language)}</h1>
+          </div>
 
-          <div className="composer-card">
-            <textarea
-              className="composer-textarea"
-              placeholder={
-                isHi
-                  ? "उदाहरण: मेरी लैब फ़ाइलें ढूँढो, कॉपी का नाम बदलो, ज़िप बनाओ और मॉक पोर्टल पर अपलोड करो"
-                  : "Example: Collect my lab files, check the rubric, rename copies, zip them, and prepare upload to 127.0.0.1:8099"
-              }
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-                  void handleSubmit();
-                }
-              }}
-            />
-            {attachedHint && (
-              <div className="badge mono" style={{ alignSelf: "flex-start" }}>
-                Attached: {attachedHint}
+          <div className="home-composer-wrap">
+            {showSlashMenu && (
+              <div className="slash-menu" role="listbox" aria-label="Templates">
+                {slashTemplates.length === 0 ? (
+                  <div className="slash-empty">
+                    {isHi ? "कोई मेल खाने वाला टेम्पलेट नहीं मिला" : "No matching templates"}
+                  </div>
+                ) : (
+                  slashTemplates.map((tpl) => (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      className="slash-item"
+                      onClick={() => {
+                        setPrompt("");
+                        void props.onLoadTemplate(tpl.id);
+                      }}
+                    >
+                      <span style={{ fontWeight: 500 }}>{tpl.name}</span>
+                      <span className="muted mono" style={{ fontSize: 11 }}>
+                        {tpl.risk_summary.step_count} steps
+                      </span>
+                    </button>
+                  ))
+                )}
               </div>
             )}
-            <div className="composer-toolbar">
-              <div className="toolbar-group">
-                <input
-                  ref={fileRef}
-                  type="file"
-                  hidden
-                  onChange={(e) => {
-                    const name = e.target.files?.[0]?.name ?? null;
-                    setAttachedHint(name);
-                  }}
-                />
-                <button
-                  type="button"
-                  className="btn btn-sm btn-quiet"
-                  onClick={() => fileRef.current?.click()}
-                >
-                  <Paperclip size={14} strokeWidth={1.6} />
-                  {isHi ? "फ़ाइल जोड़ें" : "Attach"}
-                </button>
-                <div className="lang-toggle" style={{ width: 140 }}>
+
+            <div className="composer-card home-composer-card">
+              <textarea
+                className="composer-textarea"
+                placeholder={
+                  isHi
+                    ? "अपना काम लिखें, या टेम्पलेट के लिए / टाइप करें"
+                    : "Describe a chore to automate, or type / for templates"
+                }
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    void handleSubmit();
+                  } else if (e.key === "Escape" && showSlashMenu) {
+                    setPrompt("");
+                  }
+                }}
+              />
+
+              {attachedHint && (
+                <div className="badge mono" style={{ alignSelf: "flex-start" }}>
+                  {attachedHint}
+                </div>
+              )}
+
+              <div className="composer-toolbar">
+                <div className="toolbar-group">
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    hidden
+                    onChange={(e) => {
+                      const name = e.target.files?.[0]?.name ?? null;
+                      setAttachedHint(name);
+                    }}
+                  />
                   <button
                     type="button"
-                    className={props.language === "en" ? "active" : ""}
-                    onClick={() => props.onLanguageChange("en")}
+                    className="composer-icon-btn"
+                    onClick={() => fileRef.current?.click()}
+                    aria-label={isHi ? "फ़ाइल जोड़ें" : "Attach file"}
+                    title={isHi ? "फ़ाइल जोड़ें" : "Attach file hint"}
                   >
-                    English
+                    <Plus size={18} strokeWidth={1.6} />
                   </button>
+
+                  <div className="mode-pill-toggle" role="group" aria-label="Language">
+                    <button
+                      type="button"
+                      className={props.language === "en" ? "active" : ""}
+                      onClick={() => props.onLanguageChange("en")}
+                    >
+                      English
+                    </button>
+                    <button
+                      type="button"
+                      className={props.language === "hi" ? "active" : ""}
+                      onClick={() => props.onLanguageChange("hi")}
+                    >
+                      हिन्दी
+                    </button>
+                  </div>
+                </div>
+
+                <div className="toolbar-group" style={{ gap: 10 }}>
                   <button
                     type="button"
-                    className={props.language === "hi" ? "active" : ""}
-                    onClick={() => props.onLanguageChange("hi")}
+                    className="composer-model-btn mono"
+                    onClick={props.onOpenSettings}
+                    title={`${props.providerLabel} / ${props.modelName}`}
                   >
-                    हिन्दी
+                    {props.modelName}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="composer-send-btn"
+                    disabled={props.planning || !prompt.trim()}
+                    onClick={() => void handleSubmit()}
+                    aria-label={isHi ? "वर्कफ़्लो बनाएँ" : "Draft workflow"}
+                    title={isHi ? "वर्कफ़्लो बनाएँ (Enter)" : "Draft workflow (Enter)"}
+                  >
+                    {props.planning ? (
+                      <Loader2 size={16} strokeWidth={1.8} />
+                    ) : (
+                      <ArrowUp size={16} strokeWidth={1.9} />
+                    )}
                   </button>
                 </div>
               </div>
-
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={props.planning || !prompt.trim()}
-                onClick={() => void handleSubmit()}
-              >
-                <Sparkles size={15} strokeWidth={1.6} />
-                {props.planning
-                  ? isHi
-                    ? "योजना बन रही है..."
-                    : "Drafting..."
-                  : isHi
-                    ? "योजना बनाएँ"
-                    : "Draft workflow"}
-              </button>
             </div>
           </div>
 
-          <div className="template-row">
-            <span className="muted" style={{ fontSize: 12, alignSelf: "center" }}>
-              {isHi ? "बिना API कुंजी के शुरू करें:" : "Ready templates (no API key needed):"}
-            </span>
+          <div className="home-templates">
             {props.templates.map((tpl) => (
               <button
                 key={tpl.id}
                 type="button"
-                className="btn btn-sm btn-quiet"
+                className="home-template-chip"
                 onClick={() => void props.onLoadTemplate(tpl.id)}
               >
                 {tpl.name}
@@ -163,39 +242,37 @@ export function NewWorkflowView(props: NewWorkflowViewProps) {
             ))}
           </div>
 
-          <h2 className="section-heading">{isHi ? "हाल के रन" : "Recent runs"}</h2>
-          {props.recentRuns.length === 0 ? (
-            <div className="empty-state">
-              {isHi
-                ? "अभी कोई रन नहीं हुआ है। ऊपर से कोई टेम्पलेट खोलकर ड्राई रन आज़माएँ।"
-                : "No runs recorded yet. Open a ready template above to try a dry run."}
-            </div>
-          ) : (
-            <div className="run-table">
-              {props.recentRuns.slice(0, 6).map((run) => (
-                <div className="run-row" key={run.run_id}>
-                  <div>
-                    <div style={{ fontWeight: 500 }}>{run.summary?.workflow_name || run.workflow_id}</div>
-                    <div className="muted mono" style={{ fontSize: 11 }}>
-                      {run.run_id} · {run.dry_run ? "dry run" : "apply"}
+          {props.recentRuns.length > 0 && (
+            <div className="home-recent">
+              <h2 className="section-heading" style={{ marginTop: 0 }}>
+                {isHi ? "हाल के रन" : "Recent runs"}
+              </h2>
+              <div className="run-table">
+                {props.recentRuns.slice(0, 5).map((run) => (
+                  <div className="run-row" key={run.run_id}>
+                    <div>
+                      <div style={{ fontWeight: 500 }}>{run.summary?.workflow_name || run.workflow_id}</div>
+                      <div className="muted mono" style={{ fontSize: 11 }}>
+                        {run.run_id} · {run.dry_run ? "dry run" : "apply"}
+                      </div>
                     </div>
+                    <span className={`badge status-${run.status}`}>
+                      <span className="badge-dot" />
+                      {run.status}
+                    </span>
+                    <span className="muted mono" style={{ fontSize: 11 }}>
+                      {run.started_at.slice(0, 19).replace("T", " ")}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-quiet"
+                      onClick={() => void props.onOpenRunLog(run.run_id)}
+                    >
+                      {isHi ? "लॉग देखें" : "View log"}
+                    </button>
                   </div>
-                  <span className={`badge status-${run.status}`}>
-                    <span className="badge-dot" />
-                    {run.status}
-                  </span>
-                  <span className="muted mono" style={{ fontSize: 11 }}>
-                    {run.started_at.slice(0, 19).replace("T", " ")}
-                  </span>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-quiet"
-                    onClick={() => void props.onOpenRunLog(run.run_id)}
-                  >
-                    {isHi ? "लॉग देखें" : "View log"}
-                  </button>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           )}
         </div>

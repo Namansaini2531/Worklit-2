@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, openRunSocket } from "./api";
 import { GalleryView } from "./components/GalleryView";
 import { MyWorkflowsView } from "./components/MyWorkflowsView";
-import { Navbar } from "./components/Navbar";
+import { Navbar, type ThemeMode } from "./components/Navbar";
 import { NewWorkflowView } from "./components/NewWorkflowView";
 import { SettingsView } from "./components/SettingsView";
 import { Sidebar } from "./components/Sidebar";
@@ -36,6 +36,12 @@ const DEFAULT_SETTINGS: AppSettings = {
 
 export function App() {
   const [nav, setNav] = useState<NavModule>("new");
+  const [theme, setTheme] = useState<ThemeMode>(() =>
+    typeof window !== "undefined" && window.localStorage.getItem("worklet-theme") === "light" ? "light" : "dark"
+  );
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() =>
+    typeof window !== "undefined" && window.localStorage.getItem("worklet-sidebar-collapsed") === "1"
+  );
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [providers, setProviders] = useState<ProviderStatus[]>([]);
   const [catalogue, setCatalogue] = useState<CatalogueStepSpec[]>([]);
@@ -80,6 +86,15 @@ export function App() {
       flash("error", err instanceof Error ? err.message : "Failed to connect to local Worklet server.");
     }
   };
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    window.localStorage.setItem("worklet-theme", theme);
+  }, [theme]);
+
+  useEffect(() => {
+    window.localStorage.setItem("worklet-sidebar-collapsed", sidebarCollapsed ? "1" : "0");
+  }, [sidebarCollapsed]);
 
   useEffect(() => {
     void refreshAll();
@@ -401,10 +416,12 @@ export function App() {
   };
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
       <Sidebar
         active={nav}
+        collapsed={sidebarCollapsed}
         onSelect={setNav}
+        onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
         language={settings.language}
         onLanguageChange={(lang) => void handleLanguageChange(lang)}
       />
@@ -412,6 +429,7 @@ export function App() {
       <main className="main-area">
         <Navbar
           language={settings.language}
+          theme={theme}
           activeNav={nav}
           activeWorkflow={activeWorkflow}
           activeRun={activeRun}
@@ -437,6 +455,7 @@ export function App() {
             }
           }}
           onGoSettings={() => setNav("settings")}
+          onToggleTheme={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
         />
         {banner && (
           <div style={{ padding: "12px 24px 0" }}>
@@ -463,6 +482,9 @@ export function App() {
             latestDiff={latestDiff}
             allowedFolders={settings.allowed_folders}
             planning={planning}
+            providerLabel={settings.provider}
+            modelName={settings.model}
+            onOpenSettings={() => setNav("settings")}
             onPlanPrompt={handlePlanPrompt}
             onChatEdit={handleChatEdit}
             onLoadTemplate={handleLoadTemplate}

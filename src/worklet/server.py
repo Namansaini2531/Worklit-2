@@ -482,7 +482,8 @@ def create_app(
                     fh.write(chunk)
             staged = stage_import_kitbag(tmp_upload, paths)
             allowed = list(db.get_setting("allowed_folders", []))
-            return staged.to_review_dict(allowed_folders=allowed)
+            local_only = bool(db.get_setting("local_only", False))
+            return staged.to_review_dict(allowed_folders=allowed, local_only=local_only)
         except (PackageError, SchemaValidationError, SecretViolationError, WorkletError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         finally:
@@ -548,6 +549,31 @@ def create_app(
             )
         except SandboxError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.post("/api/context/adapt-workflow", dependencies=[Depends(require_token)])
+    def api_adapt_workflow(payload: dict[str, Any]) -> dict[str, Any]:
+        from .machine_adapter import adapt_workflow_for_machine
+
+        wf_raw = payload.get("workflow")
+        if wf_raw is None and payload.get("workflow_id"):
+            try:
+                wf_raw = store.load(str(payload["workflow_id"]))
+            except WorkflowNotFoundError as exc:
+                raise HTTPException(status_code=404, detail=str(exc)) from exc
+        if wf_raw is None:
+            raise HTTPException(status_code=422, detail="Provide 'workflow_id' or 'workflow'.")
+        try:
+            compiled = validate_and_compile_workflow(wf_raw, is_model_draft=False)
+        except (SchemaValidationError, SecretViolationError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        allowed = payload.get("allowed_folders")
+        if allowed is None:
+            allowed = list(db.get_setting("allowed_folders", []))
+        return adapt_workflow_for_machine(
+            compiled,
+            allowed_folders=allowed,
+            local_only=bool(db.get_setting("local_only", False)),
+        )
 
     @app.post("/api/demo/generate", dependencies=[Depends(require_token)])
     def api_generate_demo(payload: dict[str, Any]) -> dict[str, Any]:

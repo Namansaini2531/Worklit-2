@@ -1,8 +1,11 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Moon, Sun } from "lucide-react";
 import type { Language, NavModule, RunRecord, StagedImportReview, Workflow } from "../types";
+
+export type ThemeMode = "dark" | "light";
 
 interface NavbarProps {
   language: Language;
+  theme: ThemeMode;
   activeNav: NavModule;
   activeWorkflow: Workflow | null;
   activeRun: RunRecord | null;
@@ -12,6 +15,7 @@ interface NavbarProps {
   onGoHome: () => void;
   onGoModule: (module: NavModule) => void;
   onGoSettings: () => void;
+  onToggleTheme: () => void;
 }
 
 const MODULE_LABELS: Record<Language, Record<NavModule, string>> = {
@@ -31,6 +35,7 @@ const MODULE_LABELS: Record<Language, Record<NavModule, string>> = {
 
 export function Navbar({
   language,
+  theme,
   activeNav,
   activeWorkflow,
   activeRun,
@@ -40,6 +45,7 @@ export function Navbar({
   onGoHome,
   onGoModule,
   onGoSettings,
+  onToggleTheme,
 }: NavbarProps) {
   const isHi = language === "hi";
   const moduleLabel = MODULE_LABELS[language][activeNav];
@@ -100,17 +106,33 @@ export function Navbar({
         )}
       </nav>
 
-      <button
-        type="button"
-        className="navbar-model-pill mono"
-        onClick={onGoSettings}
-        title={isHi ? "मॉडल सेटिंग्स खोलें" : "Open model settings"}
-      >
-        <span className="navbar-dot" />
-        <span>
-          {providerLabel} / {modelName}
-        </span>
-      </button>
+      <div className="navbar-right">
+        <button
+          type="button"
+          className="navbar-model-pill mono"
+          onClick={onGoSettings}
+          title={isHi ? "मॉडल सेटिंग्स खोलें" : "Open model settings"}
+        >
+          <span className="navbar-dot" />
+          <span>
+            {providerLabel} / {modelName}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          className="navbar-icon-btn"
+          onClick={onToggleTheme}
+          aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+          title={
+            theme === "dark"
+              ? isHi ? "लाइट मोड चालू करें" : "Switch to light mode"
+              : isHi ? "डार्क मोड चालू करें" : "Switch to dark mode"
+          }
+        >
+          {theme === "dark" ? <Sun size={14} strokeWidth={1.6} /> : <Moon size={14} strokeWidth={1.6} />}
+        </button>
+      </div>
     </header>
   );
 }

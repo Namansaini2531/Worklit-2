@@ -10,6 +10,13 @@ interface ImportReviewCardProps {
   onCancel: () => Promise<void>;
 }
 
+const SOURCE_LABELS: Record<string, { en: string; hi: string }> = {
+  known_folder: { en: "Known folder", hi: "ज्ञात फ़ोल्डर" },
+  ranked_folder: { en: "Matched by files", hi: "फ़ाइलों से मिला" },
+  fallback_allowed: { en: "Confirm folder", hi: "फ़ोल्डर की पुष्टि करें" },
+  unbound: { en: "Not mapped yet", hi: "अभी मैप नहीं" },
+};
+
 export function ImportReviewCard({
   review,
   language,
@@ -21,12 +28,13 @@ export function ImportReviewCard({
   const [bindings, setBindings] = useState<Record<string, string>>(() => {
     const init: Record<string, string> = {};
     for (const role of Object.keys(review.roles)) {
-      init[role] = review.suggested_bindings[role] || allowedFolders[0] || "";
+      init[role] = review.suggested_bindings[role] ?? allowedFolders[0] ?? "";
     }
     return init;
   });
 
   const perms = review.permissions;
+  const adapt = review.machine_adaptation;
 
   return (
     <div className="approval-box" style={{ marginBottom: 20 }} role="region" aria-label="Import permission review">
@@ -51,7 +59,9 @@ export function ImportReviewCard({
       <div className="diff-box" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         <div>
           <strong>{isHi ? "चेकसम और स्कीमा सत्यापित।" : "Checksums and schema verified."}</strong>{" "}
-          <span className="muted mono">{review.files.length} files · {review.risk_summary.step_count} steps · {review.risk_summary.approval_steps} approval gates</span>
+          <span className="muted mono">
+            {review.files.length} files · {review.risk_summary.step_count} steps · {review.risk_summary.approval_steps} approval gates
+          </span>
         </div>
         <div className="mono" style={{ fontSize: 12 }}>
           Read: {perms.read_roles.join(", ") || "none"} · Write: {perms.write_roles.join(", ") || "none"} · Delete: {perms.delete_roles.join(", ") || "none"}
@@ -61,22 +71,95 @@ export function ImportReviewCard({
         </div>
       </div>
 
+      {adapt && (
+        <div className="diff-box" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+            <span style={{ fontWeight: 500, fontSize: 12 }}>
+              {isHi
+                ? "इस PC के लिए स्वचालित अनुकूलन (बिना AI — workflow.json सुरक्षित)"
+                : "Deterministic PC adaptation (offline, zero AI — workflow.json unchanged)"}
+            </span>
+            <span className="badge mono">
+              {adapt.system_summary.os} · {adapt.system_summary.ram_total_gb} GB RAM
+            </span>
+          </div>
+
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            {adapt.compatibility.uses_browser && (
+              <span className={`badge ${adapt.compatibility.edge_detected ? "status-ok" : "risk-high"}`}>
+                {adapt.compatibility.edge_detected ? "Microsoft Edge ready" : "Edge not detected"}
+              </span>
+            )}
+            {adapt.compatibility.uses_model && (
+              <span className="badge mono">
+                Local suggestion: {adapt.system_summary.suggested_local_model}
+              </span>
+            )}
+            {adapt.needs_review_count > 0 && (
+              <span className="badge risk-medium">
+                {adapt.needs_review_count} role(s) need confirmation
+              </span>
+            )}
+          </div>
+
+          {adapt.warnings.map((warning) => (
+            <div className="perm-alert" key={warning} style={{ marginTop: 0 }}>
+              {warning}
+            </div>
+          ))}
+        </div>
+      )}
+
       {Object.keys(review.roles).length > 0 && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <div style={{ fontSize: 12, fontWeight: 500 }}>
             {isHi ? "इस PC पर फ़ोल्डर मैप करें:" : "Map package roles to folders on this PC:"}
           </div>
-          {Object.entries(review.roles).map(([role, spec]) => (
-            <div className="field" key={role}>
-              <label className="mono">{`{${role}}`} — {spec.description}</label>
-              <input
-                className="input mono"
-                value={bindings[role] ?? ""}
-                onChange={(e) => setBindings((prev) => ({ ...prev, [role]: e.target.value }))}
-                placeholder={allowedFolders[0] || "Select allowed folder on this PC"}
-              />
-            </div>
-          ))}
+          {Object.entries(review.roles).map(([role, spec]) => {
+            const res = adapt?.role_resolutions[role];
+            const srcLabel = res ? SOURCE_LABELS[res.source] : null;
+            return (
+              <div className="field" key={role}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                  <label className="mono" style={{ margin: 0 }}>{`{${role}}`} — {spec.description}</label>
+                  <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                    {res?.onedrive_redirected && <span className="badge">OneDrive</span>}
+                    {srcLabel && (
+                      <span className={`badge ${res?.needs_confirmation ? "risk-medium" : "status-ok"}`}>
+                        {isHi ? srcLabel.hi : srcLabel.en}
+                        {res && res.source === "ranked_folder" ? ` (${Math.round(res.confidence * 100)}%)` : ""}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <input
+                  className="input mono"
+                  value={bindings[role] ?? ""}
+                  onChange={(e) => setBindings((prev) => ({ ...prev, [role]: e.target.value }))}
+                  placeholder={allowedFolders[0] || "Select allowed folder on this PC"}
+                />
+                {res?.note && (
+                  <div className="muted" style={{ fontSize: 11 }}>{res.note}</div>
+                )}
+                {res && res.candidates.length > 1 && (
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                    {res.candidates.map((cand) => (
+                      <button
+                        key={cand.path}
+                        type="button"
+                        className={`btn btn-sm ${bindings[role] === cand.path ? "btn-primary" : "btn-quiet"}`}
+                        onClick={() => setBindings((prev) => ({ ...prev, [role]: cand.path }))}
+                      >
+                        <span className="mono" style={{ fontSize: 11 }}>
+                          {cand.path} ({Math.round(cand.score * 100)}%)
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
 
