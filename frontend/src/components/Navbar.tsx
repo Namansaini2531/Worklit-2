@@ -1,4 +1,4 @@
-import { ChevronRight, Moon, Sun } from "lucide-react";
+import { ChevronRight, Moon, PanelLeftClose, PanelLeftOpen, Sun } from "lucide-react";
 import type { Language, NavModule, RunRecord, StagedImportReview, Workflow } from "../types";
 
 export type ThemeMode = "dark" | "light";
@@ -6,12 +6,14 @@ export type ThemeMode = "dark" | "light";
 interface NavbarProps {
   language: Language;
   theme: ThemeMode;
+  sidebarCollapsed: boolean;
   activeNav: NavModule;
   activeWorkflow: Workflow | null;
   activeRun: RunRecord | null;
   pendingImport: StagedImportReview | null;
   providerLabel: string;
   modelName: string;
+  onToggleSidebar: () => void;
   onGoHome: () => void;
   onGoModule: (module: NavModule) => void;
   onGoSettings: () => void;
@@ -22,12 +24,14 @@ const MODULE_LABELS: Record<Language, Record<NavModule, string>> = {
   en: {
     new: "New workflow",
     workflows: "My workflows",
+    triggers: "Triggers",
     gallery: "Gallery",
     settings: "Settings",
   },
   hi: {
     new: "नया वर्कफ़्लो",
     workflows: "मेरे वर्कफ़्लो",
+    triggers: "ट्रिगर",
     gallery: "गैलरी",
     settings: "सेटिंग्स",
   },
@@ -36,12 +40,14 @@ const MODULE_LABELS: Record<Language, Record<NavModule, string>> = {
 export function Navbar({
   language,
   theme,
+  sidebarCollapsed,
   activeNav,
   activeWorkflow,
   activeRun,
   pendingImport,
   providerLabel,
   modelName,
+  onToggleSidebar,
   onGoHome,
   onGoModule,
   onGoSettings,
@@ -56,7 +62,27 @@ export function Navbar({
 
   return (
     <header className="top-navbar">
-      <nav className="breadcrumbs" aria-label="Breadcrumb">
+      <div className="navbar-left">
+        <button
+          type="button"
+          className="navbar-icon-btn"
+          onClick={onToggleSidebar}
+          aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-expanded={!sidebarCollapsed}
+          title={
+            sidebarCollapsed
+              ? isHi ? "साइडबार खोलें" : "Expand sidebar"
+              : isHi ? "साइडबार छोटा करें" : "Collapse sidebar"
+          }
+        >
+          {sidebarCollapsed ? (
+            <PanelLeftOpen size={15} strokeWidth={1.6} />
+          ) : (
+            <PanelLeftClose size={15} strokeWidth={1.6} />
+          )}
+        </button>
+
+        <nav className="breadcrumbs" aria-label="Breadcrumb">
         <button type="button" className="crumb-btn" onClick={onGoHome}>
           Worklet
         </button>
@@ -105,6 +131,7 @@ export function Navbar({
           </>
         )}
       </nav>
+      </div>
 
       <div className="navbar-right">
         <button

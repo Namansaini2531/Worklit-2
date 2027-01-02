@@ -1,7 +1,7 @@
 export type RiskLevel = "low" | "medium" | "high" | "critical";
 export type Language = "en" | "hi";
 export type BrowserMode = "auto" | "hidden" | "visible";
-export type NavModule = "new" | "workflows" | "gallery" | "settings";
+export type NavModule = "new" | "workflows" | "triggers" | "gallery" | "settings";
 
 export interface RoleSpec {
   description: string;
@@ -270,6 +270,33 @@ export interface StagedImportReview {
   suggested_bindings: Record<string, string>;
   machine_adaptation?: MachineAdaptation;
   default_accept: false;
+}
+
+export type TriggerType = "manual" | "interval" | "daily" | "file_watch";
+
+export interface TriggerRecord {
+  trigger_id: string;
+  name: string;
+  workflow_id: string;
+  trigger_type: TriggerType;
+  config: {
+    every_minutes?: number;
+    at_time?: string;
+    folder?: string;
+    pattern?: string;
+    extensions?: string[];
+  };
+  role_bindings: Record<string, string>;
+  enabled: boolean;
+  dry_run: boolean;
+  cooldown_s: number;
+  last_fired_at: string | null;
+  last_run_id: string | null;
+  last_status: string | null;
+  last_reason: string | null;
+  fire_count: number;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface ChatMessage {

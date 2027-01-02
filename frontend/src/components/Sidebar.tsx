@@ -1,10 +1,9 @@
 import {
   FolderKanban,
   LayoutGrid,
-  PanelLeftClose,
-  PanelLeftOpen,
   PlusCircle,
   Settings,
+  Zap,
 } from "lucide-react";
 import type { Language, NavModule } from "../types";
 
@@ -12,7 +11,6 @@ interface SidebarProps {
   active: NavModule;
   collapsed: boolean;
   onSelect: (module: NavModule) => void;
-  onToggleCollapse: () => void;
   language: Language;
   onLanguageChange: (lang: Language) => void;
 }
@@ -21,12 +19,14 @@ const LABELS: Record<Language, Record<NavModule, string>> = {
   en: {
     new: "New workflow",
     workflows: "My workflows",
+    triggers: "Triggers",
     gallery: "Gallery",
     settings: "Settings",
   },
   hi: {
     new: "नया वर्कफ़्लो",
     workflows: "मेरे वर्कफ़्लो",
+    triggers: "ट्रिगर",
     gallery: "गैलरी",
     settings: "सेटिंग्स",
   },
@@ -45,7 +45,6 @@ export function Sidebar({
   active,
   collapsed,
   onSelect,
-  onToggleCollapse,
   language,
   onLanguageChange,
 }: SidebarProps) {
@@ -54,6 +53,7 @@ export function Sidebar({
   const items: Array<{ id: NavModule; Icon: typeof PlusCircle }> = [
     { id: "new", Icon: PlusCircle },
     { id: "workflows", Icon: FolderKanban },
+    { id: "triggers", Icon: Zap },
     { id: "gallery", Icon: LayoutGrid },
     { id: "settings", Icon: Settings },
   ];
@@ -63,26 +63,10 @@ export function Sidebar({
       <div className="brand-row">
         <div className="brand-identity" title="Worklet">
           <WorkletMark />
-          {!collapsed && <span className="brand-name">Worklet</span>}
+          <span className="brand-name" aria-hidden={collapsed}>
+            Worklet
+          </span>
         </div>
-        <button
-          type="button"
-          className="sidebar-toggle-btn"
-          onClick={onToggleCollapse}
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          aria-expanded={!collapsed}
-          title={
-            collapsed
-              ? isHi ? "साइडबार खोलें" : "Expand sidebar"
-              : isHi ? "साइडबार छोटा करें" : "Collapse sidebar"
-          }
-        >
-          {collapsed ? (
-            <PanelLeftOpen size={15} strokeWidth={1.6} />
-          ) : (
-            <PanelLeftClose size={15} strokeWidth={1.6} />
-          )}
-        </button>
       </div>
 
       <nav className="nav-list" aria-label="Primary navigation">
@@ -96,28 +80,38 @@ export function Sidebar({
             aria-label={copy[id]}
           >
             <Icon size={16} strokeWidth={1.6} />
-            {!collapsed && <span>{copy[id]}</span>}
+            <span className="nav-label" aria-hidden={collapsed}>
+              {copy[id]}
+            </span>
           </button>
         ))}
       </nav>
 
       <div className="sidebar-footer">
-        {collapsed ? (
+        <div className="lang-switcher-slot">
           <button
             type="button"
             className="lang-compact-btn"
             onClick={() => onLanguageChange(language === "en" ? "hi" : "en")}
             title={isHi ? "Switch to English" : "हिन्दी में बदलें"}
             aria-label={isHi ? "Switch to English" : "Switch to Hindi"}
+            aria-hidden={!collapsed}
+            tabIndex={collapsed ? 0 : -1}
           >
             {language === "en" ? "EN" : "हिं"}
           </button>
-        ) : (
-          <div className="lang-toggle" role="group" aria-label="Language">
+
+          <div
+            className="lang-toggle"
+            role="group"
+            aria-label="Language"
+            aria-hidden={collapsed}
+          >
             <button
               type="button"
               className={language === "en" ? "active" : ""}
               onClick={() => onLanguageChange("en")}
+              tabIndex={collapsed ? -1 : 0}
             >
               English
             </button>
@@ -125,11 +119,12 @@ export function Sidebar({
               type="button"
               className={language === "hi" ? "active" : ""}
               onClick={() => onLanguageChange("hi")}
+              tabIndex={collapsed ? -1 : 0}
             >
               हिन्दी
             </button>
           </div>
-        )}
+        </div>
       </div>
     </aside>
   );

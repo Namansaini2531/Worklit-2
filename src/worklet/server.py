@@ -6,6 +6,7 @@ import asyncio
 import html
 import shutil
 import uuid
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
@@ -51,6 +52,7 @@ from .packager import (
 from .planner import describe_workflow_plain, draft_workflow, edit_workflow_with_model
 from .runner import RunManager
 from .templates import get_template, list_templates
+from .triggers import TriggerEngine
 from .workflow_store import WorkflowStore
 
 ALLOWED_BROWSER_MODES = frozenset({"auto", "hidden", "visible"})
@@ -80,15 +82,25 @@ def create_app(
     cred_store = credentials or CredentialStore()
     store = WorkflowStore(paths, db)
     runner = RunManager(paths, db, store=store)
+    trigger_engine = TriggerEngine(db, store, runner)
     token = launch_token or generate_launch_token()
     allowed_origins = allowed_origins_for_port(port, extra_origins=extra_origins)
     dist_dir = Path(frontend_dist) if frontend_dist is not None else (get_project_root() / "frontend" / "dist")
 
-    app = FastAPI(title=APP_NAME, version=APP_VERSION, docs_url=None, redoc_url=None)
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        trigger_engine.start_background(poll_seconds=5.0)
+        try:
+            yield
+        finally:
+            await trigger_engine.stop_background()
+
+    app = FastAPI(title=APP_NAME, version=APP_VERSION, docs_url=None, redoc_url=None, lifespan=lifespan)
     app.state.paths = paths
     app.state.db = db
     app.state.store = store
     app.state.runner = runner
+    app.state.trigger_engine = trigger_engine
     app.state.credentials = cred_store
     app.state.launch_token = token
     app.state.allowed_origins = allowed_origins
@@ -590,6 +602,49 @@ def create_app(
             )
         except SandboxError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    # --- Trigger & action workflows ---
+
+    @app.get("/api/triggers", dependencies=[Depends(require_token)])
+    def api_list_triggers() -> dict[str, Any]:
+        return {"triggers": trigger_engine.list_triggers()}
+
+    @app.post("/api/triggers", dependencies=[Depends(require_token)])
+    def api_create_trigger(payload: dict[str, Any]) -> dict[str, Any]:
+        try:
+            created = trigger_engine.create_trigger(
+                name=str(payload.get("name", "")),
+                workflow_id=str(payload.get("workflow_id", "")),
+                trigger_type=str(payload.get("trigger_type", "manual")),
+                config=payload.get("config") if isinstance(payload.get("config"), dict) else {},
+                role_bindings=payload.get("role_bindings") if isinstance(payload.get("role_bindings"), dict) else None,
+                enabled=bool(payload.get("enabled", False)),
+                dry_run=bool(payload.get("dry_run", True)),
+                cooldown_s=int(payload.get("cooldown_s", 60)),
+            )
+        except (WorkflowNotFoundError, SchemaValidationError, SandboxError, WorkletError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {"trigger": created}
+
+    @app.post("/api/triggers/{trigger_id}/toggle", dependencies=[Depends(require_token)])
+    def api_toggle_trigger(trigger_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        try:
+            updated = trigger_engine.set_enabled(trigger_id, bool(payload.get("enabled", False)))
+        except WorkletError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return {"trigger": updated}
+
+    @app.post("/api/triggers/{trigger_id}/fire", dependencies=[Depends(require_token)])
+    async def api_fire_trigger(trigger_id: str) -> dict[str, Any]:
+        try:
+            return await trigger_engine.fire_trigger(trigger_id, reason="Manual fire from Triggers view.")
+        except (WorkflowNotFoundError, SandboxError, WorkletError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.delete("/api/triggers/{trigger_id}", dependencies=[Depends(require_token)])
+    def api_delete_trigger(trigger_id: str) -> dict[str, Any]:
+        trigger_engine.delete_trigger(trigger_id)
+        return {"deleted": trigger_id}
 
     # --- Maintenance ---
 

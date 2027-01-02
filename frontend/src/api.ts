@@ -10,6 +10,8 @@ import type {
   StagedImportReview,
   SystemProfile,
   TemplateSummary,
+  TriggerRecord,
+  TriggerType,
   Workflow,
   WorkflowDiff,
 } from "./types";
@@ -234,6 +236,29 @@ export const api = {
       "/api/demo/generate",
       { method: "POST", body: JSON.stringify({ target_dir, renamed_lab_folder }) }
     ),
+
+  listTriggers: () => request<{ triggers: TriggerRecord[] }>("/api/triggers"),
+  createTrigger: (payload: {
+    name: string;
+    workflow_id: string;
+    trigger_type: TriggerType;
+    config: Record<string, unknown>;
+    role_bindings?: Record<string, string>;
+    enabled: boolean;
+    dry_run: boolean;
+    cooldown_s: number;
+  }) => request<{ trigger: TriggerRecord }>("/api/triggers", { method: "POST", body: JSON.stringify(payload) }),
+  toggleTrigger: (triggerId: string, enabled: boolean) =>
+    request<{ trigger: TriggerRecord }>(`/api/triggers/${encodeURIComponent(triggerId)}/toggle`, {
+      method: "POST",
+      body: JSON.stringify({ enabled }),
+    }),
+  fireTrigger: (triggerId: string) =>
+    request<{ trigger: TriggerRecord; run: RunRecord }>(`/api/triggers/${encodeURIComponent(triggerId)}/fire`, {
+      method: "POST",
+    }),
+  deleteTrigger: (triggerId: string) =>
+    request<{ deleted: string }>(`/api/triggers/${encodeURIComponent(triggerId)}`, { method: "DELETE" }),
 };
 
 export function openRunSocket(runId: string, onEvent: (ev: Record<string, unknown>) => void): WebSocket {

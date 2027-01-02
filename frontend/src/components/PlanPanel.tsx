@@ -303,6 +303,7 @@ export function PlanPanel({
           </div>
         )}
 
+        <div key={tab} className="tab-stage">
         {tab === "plan" && (
           <>
             {workflow.steps.map((step, idx) => (
@@ -480,6 +481,7 @@ export function PlanPanel({
             )}
           </div>
         )}
+        </div>
       </div>
     </section>
   );

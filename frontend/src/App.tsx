@@ -6,6 +6,7 @@ import { Navbar, type ThemeMode } from "./components/Navbar";
 import { NewWorkflowView } from "./components/NewWorkflowView";
 import { SettingsView } from "./components/SettingsView";
 import { Sidebar } from "./components/Sidebar";
+import { TriggersView } from "./components/TriggersView";
 import type {
   AppSettings,
   CatalogueStepSpec,
@@ -19,6 +20,7 @@ import type {
   StagedImportReview,
   SystemProfile,
   TemplateSummary,
+  TriggerRecord,
   Workflow,
   WorkflowDiff,
 } from "./types";
@@ -47,6 +49,7 @@ export function App() {
   const [catalogue, setCatalogue] = useState<CatalogueStepSpec[]>([]);
   const [templates, setTemplates] = useState<TemplateSummary[]>([]);
   const [workflows, setWorkflows] = useState<SavedWorkflowMeta[]>([]);
+  const [triggers, setTriggers] = useState<TriggerRecord[]>([]);
   const [runs, setRuns] = useState<RunRecord[]>([]);
 
   const [activeWorkflow, setActiveWorkflow] = useState<Workflow | null>(null);
@@ -66,7 +69,7 @@ export function App() {
 
   const refreshAll = async () => {
     try {
-      const [s, p, c, t, w, r, prof] = await Promise.all([
+      const [s, p, c, t, w, r, prof, tr] = await Promise.all([
         api.getSettings(),
         api.providerStatus(),
         api.catalogue(),
@@ -74,6 +77,7 @@ export function App() {
         api.listWorkflows(),
         api.listRuns(),
         api.getSystemProfile(),
+        api.listTriggers(),
       ]);
       setSettings(s);
       setProviders(p.providers);
@@ -82,6 +86,7 @@ export function App() {
       setWorkflows(w.workflows);
       setRuns(r.runs);
       setSystemProfile(prof);
+      setTriggers(tr.triggers);
     } catch (err) {
       flash("error", err instanceof Error ? err.message : "Failed to connect to local Worklet server.");
     }
@@ -421,7 +426,6 @@ export function App() {
         active={nav}
         collapsed={sidebarCollapsed}
         onSelect={setNav}
-        onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
         language={settings.language}
         onLanguageChange={(lang) => void handleLanguageChange(lang)}
       />
@@ -430,12 +434,14 @@ export function App() {
         <Navbar
           language={settings.language}
           theme={theme}
+          sidebarCollapsed={sidebarCollapsed}
           activeNav={nav}
           activeWorkflow={activeWorkflow}
           activeRun={activeRun}
           pendingImport={pendingImport}
           providerLabel={settings.provider}
           modelName={settings.model}
+          onToggleSidebar={() => setSidebarCollapsed((prev) => !prev)}
           onGoHome={() => {
             setNav("new");
             setActiveWorkflow(null);
@@ -468,6 +474,10 @@ export function App() {
           </div>
         )}
 
+        <div
+          key={nav === "new" ? (activeWorkflow ? "new:draft" : "new:home") : nav}
+          className="view-stage"
+        >
         {nav === "new" && (
           <NewWorkflowView
             language={settings.language}
@@ -529,6 +539,56 @@ export function App() {
           />
         )}
 
+        {nav === "triggers" && (
+          <TriggersView
+            language={settings.language}
+            triggers={triggers}
+            workflows={workflows}
+            allowedFolders={settings.allowed_folders}
+            onCreate={async (payload) => {
+              try {
+                const res = await api.createTrigger(payload);
+                setTriggers((await api.listTriggers()).triggers);
+                flash("success", `Created trigger '${res.trigger.name}' (paused by default).`);
+              } catch (err) {
+                flash("error", err instanceof Error ? err.message : "Could not create trigger.");
+              }
+            }}
+            onToggle={async (triggerId, enabled) => {
+              try {
+                await api.toggleTrigger(triggerId, enabled);
+                setTriggers((await api.listTriggers()).triggers);
+                flash("info", enabled ? "Trigger enabled." : "Trigger paused.");
+              } catch (err) {
+                flash("error", err instanceof Error ? err.message : "Could not update trigger.");
+              }
+            }}
+            onFire={async (triggerId) => {
+              try {
+                const res = await api.fireTrigger(triggerId);
+                setTriggers((await api.listTriggers()).triggers);
+                setRuns((await api.listRuns()).runs);
+                setActiveRun(res.run);
+                const wfRes = await api.getWorkflow(res.run.workflow_id);
+                setActiveWorkflow(wfRes.workflow);
+                setChatMessages([{ id: `trg-${res.run.run_id}`, role: "assistant", text: settings.language === "hi" ? wfRes.plan_hi : wfRes.plan_en }]);
+                setLogEntries([]);
+                subscribeRun(res.run.run_id);
+                setNav("new");
+                flash("success", `Fired trigger '${res.trigger.name}'.`);
+              } catch (err) {
+                flash("error", err instanceof Error ? err.message : "Could not fire trigger.");
+              }
+            }}
+            onDelete={async (triggerId) => {
+              await api.deleteTrigger(triggerId);
+              setTriggers((await api.listTriggers()).triggers);
+              flash("info", "Trigger deleted.");
+            }}
+            onViewLog={handleOpenRunLog}
+          />
+        )}
+
         {nav === "gallery" && (
           <GalleryView
             language={settings.language}
@@ -583,6 +643,7 @@ export function App() {
             }}
           />
         )}
+        </div>
       </main>
     </div>
   );
