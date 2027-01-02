@@ -649,33 +649,6 @@ textarea:focus-visible {
   flex-shrink: 0;
 }
 
-.mode-pill-toggle {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px;
-  gap: 2px;
-  border-radius: 10px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-}
-
-.mode-pill-toggle button {
-  height: 26px;
-  padding: 0 10px;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--ink-muted);
-  font-size: 12px;
-  font-weight: 500;
-  transition: background-color 150ms var(--ease), color 150ms var(--ease);
-}
-
-.mode-pill-toggle button.active {
-  background: var(--surface-active);
-  color: var(--ink);
-}
-
 .composer-model-btn {
   border: none;
   border-radius: 8px;

@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Download, FileText, Pencil, Play, RotateCcw, Trash2, Upload } from "lucide-react";
 import type { Language, RunRecord, SavedWorkflowMeta, StagedImportReview } from "../types";
 import { ImportReviewCard } from "./ImportReviewCard";
+import { formatRisk } from "./workflowLabels";
 import { tr } from "../i18n";
 
 interface MyWorkflowsViewProps {
@@ -121,7 +122,7 @@ export function MyWorkflowsView({
                 <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
                   <span className={`badge risk-${wf.max_risk}`}>
                     <span className="badge-dot" />
-                    {wf.max_risk}
+                    {formatRisk(wf.max_risk, language)}
                   </span>
                   <span className="muted mono" style={{ fontSize: 11 }}>{wf.id}</span>
                 </div>

@@ -262,10 +262,10 @@ export function describeStep(step: WorkflowStep, language: Language): string {
 
 export function formatRisk(risk: string, language: Language): string {
   const map: Record<string, StepCopy> = {
-    low: { en: "Low risk", hi: "कम जोखिम", mr: "कमी धोका" },
-    medium: { en: "Medium risk", hi: "मध्यम जोखिम", mr: "मध्यम धोका" },
-    high: { en: "High risk", hi: "उच्च जोखिम", mr: "उच्च धोका" },
-    critical: { en: "Critical risk", hi: "गंभीर जोखिम", mr: "गंभीर धोका" },
+    low: { en: "View only", hi: "केवल देखना", mr: "फक्त पाहणे" },
+    medium: { en: "Local changes", hi: "स्थानीय बदलाव", mr: "स्थानिक बदल" },
+    high: { en: "External action", hi: "बाहरी कार्य", mr: "बाह्य क्रिया" },
+    critical: { en: "Restricted", hi: "सीमित पहुँच", mr: "मर्यादित प्रवेश" },
   };
   const entry = map[risk];
   return entry ? tr(language, entry.en, entry.hi, entry.mr) : humanizeToken(risk);

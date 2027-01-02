@@ -493,7 +493,6 @@ export function App() {
         {nav === "new" && (
           <NewWorkflowView
             language={settings.language}
-            onLanguageChange={(lang) => void handleLanguageChange(lang)}
             templates={templates}
             recentRuns={runs}
             activeWorkflow={activeWorkflow}

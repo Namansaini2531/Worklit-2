@@ -110,7 +110,7 @@ export function GalleryView({
             <option value="default">{tr(language, "Default order", "डिफ़ॉल्ट क्रम", "डिफॉल्ट क्रम")}</option>
             <option value="name">{tr(language, "Name (A–Z)", "नाम (A–Z)", "नाव (A–Z)")}</option>
             <option value="steps">{tr(language, "Most steps", "अधिक चरण", "जास्त टप्पे")}</option>
-            <option value="risk">{tr(language, "Lowest risk first", "कम जोखिम पहले", "कमी धोका आधी")}</option>
+            <option value="risk">{tr(language, "Least access first", "कम पहुँच पहले", "कमी प्रवेश आधी")}</option>
           </select>
         </div>
       </div>

@@ -17,7 +17,6 @@ import { useSpeechToText } from "../hooks/useSpeechToText";
 
 interface NewWorkflowViewProps {
   language: Language;
-  onLanguageChange: (lang: Language) => void;
   templates: TemplateSummary[];
   recentRuns: RunRecord[];
   activeWorkflow: Workflow | null;
@@ -400,30 +399,6 @@ export function NewWorkflowView(props: NewWorkflowViewProps) {
                   >
                     <Plus size={20} strokeWidth={1.8} />
                   </button>
-
-                  <div className="mode-pill-toggle" role="group" aria-label="Language">
-                    <button
-                      type="button"
-                      className={props.language === "en" ? "active" : ""}
-                      onClick={() => props.onLanguageChange("en")}
-                    >
-                      English
-                    </button>
-                    <button
-                      type="button"
-                      className={props.language === "hi" ? "active" : ""}
-                      onClick={() => props.onLanguageChange("hi")}
-                    >
-                      हिन्दी
-                    </button>
-                    <button
-                      type="button"
-                      className={props.language === "mr" ? "active" : ""}
-                      onClick={() => props.onLanguageChange("mr")}
-                    >
-                      मराठी
-                    </button>
-                  </div>
                 </div>
 
                 <div className="toolbar-group" style={{ gap: 10 }}>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ShieldAlert } from "lucide-react";
 import type { Language, StagedImportReview } from "../types";
+import { formatRisk } from "./workflowLabels";
 import { tr } from "../i18n";
 
 interface ImportReviewCardProps {
@@ -48,7 +49,7 @@ export function ImportReviewCard({
         </div>
         <span className={`badge risk-${review.risk_summary.max_risk}`}>
           <span className="badge-dot" />
-          {review.risk_summary.max_risk}
+          {formatRisk(review.risk_summary.max_risk, language)}
         </span>
       </div>
 
