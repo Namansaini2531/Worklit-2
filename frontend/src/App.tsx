@@ -303,6 +303,15 @@ export function App() {
     }
   };
 
+  const handleResume = async (continueRun: boolean) => {
+    if (!activeRun) return;
+    try {
+      await api.resumeRun(activeRun.run_id, continueRun);
+    } catch (err) {
+      flash("error", err instanceof Error ? err.message : "Could not resume run.");
+    }
+  };
+
   const handleWatch = async () => {
     if (!activeRun) return;
     try {
@@ -515,6 +524,7 @@ export function App() {
             onSaveWorkflow={handleSaveWorkflow}
             onRunWorkflow={handleRunWorkflow}
             onApprove={handleApprove}
+            onResume={handleResume}
             onWatch={handleWatch}
             onUndo={() => handleUndo()}
             onExportNotice={() => void handleExportWorkflow()}

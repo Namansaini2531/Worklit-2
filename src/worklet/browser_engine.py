@@ -261,8 +261,8 @@ class BrowserEngine:
             action="waiting_for_user",
             status="skipped",
             reason=reason.value,
-            message_en=f"Paused for user action in visible Edge window: {reason_en}.",
-            message_hi=f"दिखने वाली Edge विंडो में आपकी कार्रवाई की प्रतीक्षा है: {reason_hi}।",
+            message_en=f"Paused for user action in visible browser window: {reason_en}.",
+            message_hi=f"दिखने वाली ब्राउज़र विंडो में आपकी कार्रवाई की प्रतीक्षा है: {reason_hi}।",
             step_id=step_id,
             meta={"state": BrowserState.WAITING_FOR_USER.value, "reason": reason.value},
         )
@@ -308,8 +308,8 @@ class BrowserEngine:
             self._pause_for_user(gate, step_id=step_id)
             raise BrowserActionPausedError(
                 gate,
-                f"Paused because a {_REASON_LABELS_EN[gate.value]}. Complete it in the Edge window, then resume.",
-                f"रुक गए क्योंकि {_REASON_LABELS_HI[gate.value]}। Edge विंडो में पूरा करके फिर शुरू करें।",
+                f"Paused because a {_REASON_LABELS_EN[gate.value]}. Complete it in the browser window, then click Resume.",
+                f"रुक गए क्योंकि {_REASON_LABELS_HI[gate.value]}। ब्राउज़र विंडो में पूरा करके Resume दबाएँ।",
             )
         self.record_step_outcome(step_id, repeat_safe=repeat_safe)
         return snap
@@ -571,7 +571,7 @@ class BrowserEngine:
                 self._pause_for_user(SwitchReason.ELEMENT_FAILED_TWICE, step_id=step_id)
                 raise BrowserActionPausedError(
                     SwitchReason.ELEMENT_FAILED_TWICE,
-                    f"Element lookup failed twice on step '{step_id}'. Switched to visible Edge for handover.",
-                    f"चरण '{step_id}' पर तत्व दो बार नहीं मिला। मदद के लिए Edge विंडो खोली गई है।",
+                    f"Element lookup failed twice on step '{step_id}'. Switched to visible browser for handover.",
+                    f"चरण '{step_id}' पर तत्व दो बार नहीं मिला। मदद के लिए ब्राउज़र विंडो खोली गई है।",
                 )
             raise

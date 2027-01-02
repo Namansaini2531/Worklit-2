@@ -302,3 +302,67 @@ def test_browser_only_workflow_live_run_uses_engine_or_reports_missing_playwrigh
     assert status == "completed"
     assert outputs["goto_1"]["url"] == "https://music.youtube.com/"
 
+
+def test_browser_waiting_user_pause_and_resume_keeps_session_alive(
+    tmp_path: Path, monkeypatch
+) -> None:
+    import worklet.runner as runner_mod
+    from worklet.browser_backend import FakeBrowserBackend
+    from worklet.browser_models import PageSnapshot
+
+    closed_count = {"n": 0}
+    state = {"signed_in": False, "open": False}
+
+    class LoginThenOkBackend(FakeBrowserBackend):
+        def __init__(self, browser_choice: str = "auto") -> None:
+            super().__init__()
+            self.browser_choice = browser_choice
+
+        def launch(self, **kwargs) -> None:
+            state["open"] = True
+            super().launch(**kwargs)
+
+        def goto(self, url: str) -> PageSnapshot:
+            if not state["signed_in"]:
+                return PageSnapshot(url=url, title="Sign in", visible_text="Sign in to continue", has_password_input=True)
+            return PageSnapshot(url=url, title="YouTube Music", visible_text="Library Liked Music")
+
+        def snapshot(self) -> PageSnapshot:
+            if not state["signed_in"]:
+                return PageSnapshot(url="https://music.youtube.com/", title="Sign in", visible_text="Sign in", has_password_input=True)
+            return PageSnapshot(url="https://music.youtube.com/", title="YouTube Music", visible_text="Library Liked Music")
+
+        def close(self) -> None:
+            closed_count["n"] += 1
+            state["open"] = False
+            super().close()
+
+    monkeypatch.setattr(runner_mod, "PlaywrightBrowserBackend", LoginThenOkBackend)
+    paths = WorkletPaths.from_root(tmp_path / "data").ensure_dirs()
+    db = WorkletDB(paths.db_path)
+    manager = RunManager(paths, db)
+
+    async def _run() -> str:
+        rec = await manager.start_run(
+            _sample_browser_only_workflow(),
+            allowed_roots=[],
+            role_bindings={},
+            dry_run=False,
+        )
+        for _ in range(50):
+            if rec.status == "waiting_user":
+                break
+            await asyncio.sleep(0.05)
+        assert rec.status == "waiting_user"
+        assert closed_count["n"] == 1  # Switched HEADLESS -> HEADED once.
+        assert state["open"] is True  # Headed browser stays open while waiting!
+        state["signed_in"] = True
+        assert manager.resume_run(rec.run_id, continue_run=True) is True
+        final = await manager.wait_for_run(rec.run_id)
+        return final.status
+
+    assert asyncio.run(_run()) == "completed"
+    assert state["open"] is False
+    assert closed_count["n"] >= 2
+
+

@@ -816,6 +816,17 @@ def create_app(
             raise HTTPException(status_code=409, detail="Approval ID not pending.")
         return {"resolved": True, "approved": approved}
 
+    @app.post("/api/runs/{run_id}/resume", dependencies=[Depends(require_token)])
+    def api_resume_run(run_id: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+        continue_run = bool((payload or {}).get("continue", True))
+        try:
+            matched = runner.resume_run(run_id, continue_run=continue_run)
+        except WorkletError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        if not matched:
+            raise HTTPException(status_code=409, detail="Run is not waiting for browser handover.")
+        return {"resumed": continue_run, "stopped": not continue_run}
+
     @app.post("/api/runs/{run_id}/watch", dependencies=[Depends(require_token)])
     def api_watch_run(run_id: str) -> dict[str, Any]:
         try:

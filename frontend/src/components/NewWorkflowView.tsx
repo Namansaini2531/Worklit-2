@@ -38,6 +38,7 @@ interface NewWorkflowViewProps {
   onSaveWorkflow: () => Promise<void>;
   onRunWorkflow: (dryRun: boolean, roleBindings: Record<string, string>, rollNo: string) => Promise<void>;
   onApprove: (approvalId: string, approved: boolean) => Promise<void>;
+  onResume: (continueRun: boolean) => Promise<void>;
   onWatch: () => Promise<void>;
   onUndo: () => Promise<void>;
   onExportNotice: () => void;
@@ -647,6 +648,7 @@ export function NewWorkflowView(props: NewWorkflowViewProps) {
         onSave={props.onSaveWorkflow}
         onRun={props.onRunWorkflow}
         onApprove={props.onApprove}
+        onResume={props.onResume}
         onWatch={props.onWatch}
         onUndo={props.onUndo}
         onExportNotice={props.onExportNotice}

@@ -141,6 +141,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ approval_id: approvalId, approved }),
     }),
+  resumeRun: (runId: string, continueRun: boolean) =>
+    request<{ resumed: boolean; stopped: boolean }>(`/api/runs/${encodeURIComponent(runId)}/resume`, {
+      method: "POST",
+      body: JSON.stringify({ continue: continueRun }),
+    }),
   watchRun: (runId: string) =>
     request<{ watch_requested: boolean }>(`/api/runs/${encodeURIComponent(runId)}/watch`, { method: "POST" }),
   undoRun: (runId: string) =>

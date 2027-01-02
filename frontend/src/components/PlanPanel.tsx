@@ -53,6 +53,7 @@ interface PlanPanelProps {
   onSave: () => Promise<void>;
   onRun: (dryRun: boolean, roleBindings: Record<string, string>, rollNo: string) => Promise<void>;
   onApprove: (approvalId: string, approved: boolean) => Promise<void>;
+  onResume: (continueRun: boolean) => Promise<void>;
   onWatch: () => Promise<void>;
   onUndo: () => Promise<void>;
   onExportNotice: () => void;
@@ -102,6 +103,7 @@ export function PlanPanel({
   onSave,
   onRun,
   onApprove,
+  onResume,
   onWatch,
   onUndo,
   onExportNotice,
@@ -519,6 +521,45 @@ export function PlanPanel({
       </div>
 
       <div className="plan-body">
+        {activeRun?.status === "waiting_user" && (
+          <div className="approval-box" role="alert">
+            <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 500 }}>
+              <ShieldAlert size={18} strokeWidth={1.75} />
+              {tr(
+                language,
+                "Action needed in browser window",
+                "ब्राउज़र विंडो में कार्रवाई आवश्यक है",
+                "ब्राउझर विंडोमध्ये कृती आवश्यक आहे"
+              )}
+            </div>
+            <div style={{ fontSize: 13 }}>
+              {activeRun.error ||
+                tr(
+                  language,
+                  "Finish signing in or passing the check in the open browser window, then click Resume.",
+                  "खुली ब्राउज़र विंडो में साइन इन या जाँच पूरी कर Resume दबाएँ।",
+                  "उघडलेल्या ब्राउझर विंडोमध्ये साइन इन किंवा तपासणी पूर्ण करून Resume दाबा."
+                )}
+            </div>
+            <div className="toolbar-group">
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                onClick={() => void onResume(true)}
+              >
+                {tr(language, "Resume", "जारी रखें", "पुढे सुरू करा")}
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-quiet"
+                onClick={() => void onResume(false)}
+              >
+                {tr(language, "Stop run", "रन रोकें", "रन थांबवा")}
+              </button>
+            </div>
+          </div>
+        )}
+
         {activeRun?.pending_approval && (
           <div className="approval-box" role="alert">
             <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 500 }}>
@@ -642,7 +683,9 @@ export function PlanPanel({
                 })}
               </div>
 
-              {activeRun?.error && <div className="inline-banner error">{activeRun.error}</div>}
+              {activeRun?.error && activeRun.status !== "waiting_user" && (
+                <div className="inline-banner error">{activeRun.error}</div>
+              )}
 
               {editing && (
                 <div className="card" style={{ padding: 14 }}>

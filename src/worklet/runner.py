@@ -87,6 +87,8 @@ class RunRecord:
     files_touched: list[str] = field(default_factory=list)
     events: list[dict[str, Any]] = field(default_factory=list)
     pending_approval: PendingApproval | None = None
+    resume_event: asyncio.Event | None = None
+    resume_continue: bool = True
     error: str | None = None
     started_at: str = field(default_factory=utc_now_iso)
     finished_at: str | None = None
@@ -179,6 +181,31 @@ class RunManager:
             step_type=pending.step_type,
         )
         pending.event.set()
+        return True
+
+    def resume_run(self, run_id: str, *, continue_run: bool = True) -> bool:
+        """Resume or stop a run currently paused in waiting_user."""
+        record, journal = self.get_run(run_id)
+        if record.status != "waiting_user" or record.resume_event is None:
+            return False
+        record.resume_continue = bool(continue_run)
+        journal.record(
+            phase="info",
+            action="user_resume" if continue_run else "user_stop",
+            status="ok" if continue_run else "skipped",
+            reason="User resumed after browser handover." if continue_run else "User stopped run during handover.",
+            message_en=(
+                "Resuming workflow after browser handover."
+                if continue_run
+                else "Stopped workflow while waiting for browser action."
+            ),
+            message_hi=(
+                "ब्राउज़र हैंडओवर के बाद वर्कफ़्लो फिर से शुरू किया जा रहा है।"
+                if continue_run
+                else "ब्राउज़र कार्रवाई की प्रतीक्षा के दौरान वर्कफ़्लो रोका गया।"
+            ),
+        )
+        record.resume_event.set()
         return True
 
     def request_watch(self, run_id: str) -> None:
@@ -418,12 +445,43 @@ class RunManager:
                         await loop.run_in_executor(browser_executor, engine.start)
                         browser_engine = engine
                     loop = asyncio.get_running_loop()
-                    await loop.run_in_executor(
-                        browser_executor,
-                        lambda e=browser_engine, s=step, ap=approved: self._execute_browser_step(
-                            record, s, e, sandbox, journal, approved=ap
-                        ),
-                    )
+                    cancelled_during_handover = False
+                    while True:
+                        try:
+                            await loop.run_in_executor(
+                                browser_executor,
+                                lambda e=browser_engine, s=step, ap=approved: self._execute_browser_step(
+                                    record, s, e, sandbox, journal, approved=ap
+                                ),
+                            )
+                            break
+                        except BrowserActionPausedError as exc:
+                            record.status = "waiting_user"
+                            record.error = exc.message_en
+                            record.step_statuses[step_id] = "waiting_user"
+                            ev = asyncio.Event()
+                            record.resume_event = ev
+                            record.resume_continue = True
+                            self._emit(record, "step_blocked", {"step_id": step_id, "error": exc.message_en, "waiting_user": True})
+                            await ev.wait()
+                            record.resume_event = None
+                            if not record.resume_continue:
+                                record.step_statuses[step_id] = "skipped"
+                                record.status = "cancelled"
+                                record.error = None
+                                cancelled_during_handover = True
+                                break
+                            record.error = None
+                            record.status = "running"
+                            record.step_statuses[step_id] = "running"
+                            resumed_ok = await loop.run_in_executor(
+                                browser_executor,
+                                lambda e=browser_engine, sid=step_id: e.resume_after_handover(step_id=sid),
+                            )
+                            if resumed_ok and stype == "browser_goto":
+                                break
+                    if cancelled_during_handover:
+                        break
                 else:
                     self._execute_single_step(
                         record,
@@ -444,12 +502,6 @@ class RunManager:
                 record.status = "completed"
                 record.current_step_index = record.total_steps
 
-        except BrowserActionPausedError as exc:
-            record.status = "waiting_user"
-            record.error = exc.message_en
-            cur_id = workflow["steps"][record.current_step_index]["id"]
-            record.step_statuses[cur_id] = "waiting_user"
-            self._emit(record, "step_blocked", {"step_id": cur_id, "error": exc.message_en})
         except (SandboxError, SensitiveFileError, ModelError, PlaywrightNotInstalledError, WorkletError) as exc:
             record.status = "failed"
             record.error = str(exc)
