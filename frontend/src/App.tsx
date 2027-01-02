@@ -600,6 +600,7 @@ export function App() {
           <GalleryView
             language={settings.language}
             templates={templates}
+            installedIds={workflows.map((w) => w.id)}
             onInstall={async (tid) => {
               const res = await api.installTemplate(tid);
               setWorkflows((await api.listWorkflows()).workflows);
