@@ -344,7 +344,7 @@ export function NewWorkflowView(props: NewWorkflowViewProps) {
                 </div>
               )}
 
-              {(speech.listening || speech.error) && (
+              {(speech.listening || speech.transcribing || speech.error) && (
                 <div
                   className={`speech-status-row ${speech.error ? "is-error" : ""}`}
                   role="status"
@@ -354,14 +354,24 @@ export function NewWorkflowView(props: NewWorkflowViewProps) {
                     <>
                       <span className="speech-dot" aria-hidden="true" />
                       <span>
-                        {speech.interimText
-                          ? speech.interimText
-                          : tr(
-                              lang,
-                              `Listening (${speech.locale}) — review text before sending`,
-                              `सुन रहा हूँ (${speech.locale}) — भेजने से पहले जाँच लें`,
-                              `ऐकत आहे (${speech.locale}) — पाठवण्यापूर्वी मजकूर तपासा`
-                            )}
+                        {tr(
+                          lang,
+                          `Recording ${Math.floor(speech.elapsedSec / 60)}:${String(speech.elapsedSec % 60).padStart(2, "0")} — click stop to transcribe`,
+                          `रिकॉर्ड हो रहा है ${Math.floor(speech.elapsedSec / 60)}:${String(speech.elapsedSec % 60).padStart(2, "0")} — पूरा होने पर रोकें`,
+                          `रेकॉर्ड सुरू आहे ${Math.floor(speech.elapsedSec / 60)}:${String(speech.elapsedSec % 60).padStart(2, "0")} — पूर्ण झाल्यावर थांबवा`
+                        )}
+                      </span>
+                    </>
+                  ) : speech.transcribing ? (
+                    <>
+                      <Loader2 size={14} strokeWidth={2} className="spin" aria-hidden="true" />
+                      <span>
+                        {tr(
+                          lang,
+                          "Transcribing audio with your configured API key...",
+                          "आपकी API कुंजी से ऑडियो लिखा जा रहा है...",
+                          "तुमच्या API किल्लीने ऑडिओ लिहिला जात आहे..."
+                        )}
                       </span>
                     </>
                   ) : (
@@ -419,7 +429,7 @@ export function NewWorkflowView(props: NewWorkflowViewProps) {
                 <div className="toolbar-group" style={{ gap: 10 }}>
                   <button
                     type="button"
-                    className="composer-model-btn mono"
+                    className="composer-model-btn"
                     onClick={props.onOpenSettings}
                     title={`${props.providerLabel} / ${props.modelName}`}
                   >
@@ -440,6 +450,8 @@ export function NewWorkflowView(props: NewWorkflowViewProps) {
                   >
                     {speech.listening ? (
                       <Square size={15} strokeWidth={1.9} />
+                    ) : speech.transcribing ? (
+                      <Loader2 size={18} strokeWidth={1.9} className="spin" />
                     ) : (
                       <Mic size={19} strokeWidth={1.75} />
                     )}
@@ -519,18 +531,8 @@ export function NewWorkflowView(props: NewWorkflowViewProps) {
     <div className="workspace-split">
       <div className="chat-pane">
         <div className="chat-header">
-          <div>
-            <div style={{ fontWeight: 500 }}>
-              {tr(lang, "Adjust workflow", "योजना संवाद", "वर्कफ्लो बदला")}
-            </div>
-            <div className="muted" style={{ fontSize: 12 }}>
-              {tr(
-                lang,
-                "Ask to add, remove, or reorder steps",
-                "चरण जोड़ने, हटाने या बदलने के लिए लिखें",
-                "टप्पे जोडण्यासाठी, काढण्यासाठी किंवा क्रम बदलण्यासाठी लिहा"
-              )}
-            </div>
+          <div style={{ fontWeight: 500 }}>
+            {tr(lang, "Adjust workflow", "योजना संवाद", "वर्कफ्लो बदला")}
           </div>
           <button type="button" className="btn btn-sm btn-quiet" onClick={props.onResetDraft}>
             {tr(lang, "Start over", "नया ड्राफ़्ट", "पुन्हा सुरू करा")}
@@ -579,7 +581,7 @@ export function NewWorkflowView(props: NewWorkflowViewProps) {
         </div>
 
         <div className="composer-card" style={{ padding: 12 }}>
-          {(speech.listening || speech.error) && (
+          {(speech.listening || speech.transcribing || speech.error) && (
             <div
               className={`speech-status-row ${speech.error ? "is-error" : ""}`}
               role="status"
@@ -589,9 +591,19 @@ export function NewWorkflowView(props: NewWorkflowViewProps) {
                 <>
                   <span className="speech-dot" aria-hidden="true" />
                   <span>
-                    {speech.interimText
-                      ? speech.interimText
-                      : tr(lang, `Listening (${speech.locale})`, `सुन रहा हूँ (${speech.locale})`, `ऐकत आहे (${speech.locale})`)}
+                    {tr(
+                      lang,
+                      `Recording ${Math.floor(speech.elapsedSec / 60)}:${String(speech.elapsedSec % 60).padStart(2, "0")} — click stop`,
+                      `रिकॉर्ड हो रहा है ${Math.floor(speech.elapsedSec / 60)}:${String(speech.elapsedSec % 60).padStart(2, "0")}`,
+                      `रेकॉर्ड सुरू आहे ${Math.floor(speech.elapsedSec / 60)}:${String(speech.elapsedSec % 60).padStart(2, "0")}`
+                    )}
+                  </span>
+                </>
+              ) : speech.transcribing ? (
+                <>
+                  <Loader2 size={14} strokeWidth={2} className="spin" aria-hidden="true" />
+                  <span>
+                    {tr(lang, "Transcribing...", "लिखा जा रहा है...", "लिहिले जात आहे...")}
                   </span>
                 </>
               ) : (
@@ -630,6 +642,8 @@ export function NewWorkflowView(props: NewWorkflowViewProps) {
             >
               {speech.listening ? (
                 <Square size={15} strokeWidth={1.9} />
+              ) : speech.transcribing ? (
+                <Loader2 size={16} strokeWidth={1.9} className="spin" />
               ) : (
                 <Mic size={18} strokeWidth={1.75} />
               )}

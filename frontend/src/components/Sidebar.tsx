@@ -6,14 +6,12 @@ import {
   Zap,
 } from "lucide-react";
 import type { Language, NavModule } from "../types";
-import { tr } from "../i18n";
 
 interface SidebarProps {
   active: NavModule;
   collapsed: boolean;
   onSelect: (module: NavModule) => void;
   language: Language;
-  onLanguageChange: (lang: Language) => void;
 }
 
 const LABELS: Record<Language, Record<NavModule, string>> = {
@@ -69,11 +67,8 @@ export function Sidebar({
   collapsed,
   onSelect,
   language,
-  onLanguageChange,
 }: SidebarProps) {
   const copy = LABELS[language];
-  const nextLang: Language = language === "en" ? "hi" : language === "hi" ? "mr" : "en";
-  const compactBadge = language === "en" ? "EN" : language === "hi" ? "हिं" : "मरा";
   const items: Array<{ id: NavModule; Icon: typeof PlusCircle }> = [
     { id: "new", Icon: PlusCircle },
     { id: "workflows", Icon: FolderKanban },
@@ -110,54 +105,6 @@ export function Sidebar({
           </button>
         ))}
       </nav>
-
-      <div className="sidebar-footer">
-        <div className="lang-switcher-slot">
-          <button
-            type="button"
-            className="lang-compact-btn"
-            onClick={() => onLanguageChange(nextLang)}
-            title={tr(language, "हिन्दी में बदलें", "मराठीत बदला", "Switch to English")}
-            aria-label={tr(language, "Switch to Hindi", "Switch to Marathi", "Switch to English")}
-            aria-hidden={!collapsed}
-            tabIndex={collapsed ? 0 : -1}
-          >
-            {compactBadge}
-          </button>
-
-          <div
-            className="lang-toggle"
-            role="group"
-            aria-label="Language"
-            aria-hidden={collapsed}
-          >
-            <button
-              type="button"
-              className={language === "en" ? "active" : ""}
-              onClick={() => onLanguageChange("en")}
-              tabIndex={collapsed ? -1 : 0}
-            >
-              English
-            </button>
-            <button
-              type="button"
-              className={language === "hi" ? "active" : ""}
-              onClick={() => onLanguageChange("hi")}
-              tabIndex={collapsed ? -1 : 0}
-            >
-              हिन्दी
-            </button>
-            <button
-              type="button"
-              className={language === "mr" ? "active" : ""}
-              onClick={() => onLanguageChange("mr")}
-              tabIndex={collapsed ? -1 : 0}
-            >
-              मराठी
-            </button>
-          </div>
-        </div>
-      </div>
     </aside>
   );
 }

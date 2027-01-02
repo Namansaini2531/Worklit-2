@@ -103,6 +103,10 @@ export function App() {
   }, [sidebarCollapsed]);
 
   useEffect(() => {
+    document.documentElement.lang = settings.language;
+  }, [settings.language]);
+
+  useEffect(() => {
     void refreshAll();
     return () => {
       socketRef.current?.close();
@@ -443,7 +447,6 @@ export function App() {
           }
         }}
         language={settings.language}
-        onLanguageChange={(lang) => void handleLanguageChange(lang)}
       />
 
       <main className="main-area">
@@ -469,6 +472,7 @@ export function App() {
             }
           }}
           onGoSettings={() => setNav("settings")}
+          onLanguageChange={(lang) => void handleLanguageChange(lang)}
           onToggleTheme={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
         />
         {banner && (

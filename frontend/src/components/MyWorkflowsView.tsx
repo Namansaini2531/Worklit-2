@@ -45,17 +45,7 @@ export function MyWorkflowsView({
   return (
     <div className="page-scroll">
       <div className="page-header">
-        <div>
-          <h1 className="page-title">{tr(language, "My workflows", "मेरे वर्कफ़्लो", "माझे वर्कफ्लो")}</h1>
-          <p className="page-subtitle">
-            {tr(
-              language,
-              "Run, edit, export as .worklet, inspect logs, undo file changes, or delete saved workflows.",
-              "सहेजे गए वर्कफ़्लो चलाएँ, एक्सपोर्ट करें, लॉग देखें या Undo करें।",
-              "जतन केलेले वर्कफ्लो चालवा, एक्सपोर्ट करा, लॉग पहा किंवा पूर्ववत (Undo) करा."
-            )}
-          </p>
-        </div>
+        <h1 className="page-title">{tr(language, "My workflows", "मेरे वर्कफ़्लो", "माझे वर्कफ्लो")}</h1>
       </div>
 
       {pendingImport && (

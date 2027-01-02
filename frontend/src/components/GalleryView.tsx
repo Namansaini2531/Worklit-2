@@ -39,17 +39,7 @@ export function GalleryView({ language, templates, onInstall, onPreview }: Galle
   return (
     <div className="page-scroll">
       <div className="page-header">
-        <div>
-          <h1 className="page-title">{tr(language, "Gallery", "गैलरी", "गॅलरी")}</h1>
-          <p className="page-subtitle">
-            {tr(
-              language,
-              "Bundled local workflows ready to preview or install into My workflows.",
-              "पहले से सत्यापित स्थानीय वर्कफ़्लो — बिना API कुंजी के डेमो और चेनिंग तैयार।",
-              "पूर्व-प्रमाणित स्थानिक वर्कफ्लो — प्रीव्यू करा किंवा माझे वर्कफ्लो मध्ये इंस्टॉल करा."
-            )}
-          </p>
-        </div>
+        <h1 className="page-title">{tr(language, "Gallery", "गैलरी", "गॅलरी")}</h1>
       </div>
 
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center", marginBottom: 20 }}>

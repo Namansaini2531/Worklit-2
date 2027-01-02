@@ -1,4 +1,4 @@
-import { ChevronRight, Moon, PanelLeftClose, PanelLeftOpen, Sun } from "lucide-react";
+import { ChevronRight, Globe, Moon, PanelLeftClose, PanelLeftOpen, Sun } from "lucide-react";
 import type { Language, NavModule, RunRecord, StagedImportReview, Workflow } from "../types";
 import { tr } from "../i18n";
 
@@ -18,6 +18,7 @@ interface NavbarProps {
   onGoHome: () => void;
   onGoModule: (module: NavModule) => void;
   onGoSettings: () => void;
+  onLanguageChange: (lang: Language) => void;
   onToggleTheme: () => void;
 }
 
@@ -59,6 +60,7 @@ export function Navbar({
   onGoHome,
   onGoModule,
   onGoSettings,
+  onLanguageChange,
   onToggleTheme,
 }: NavbarProps) {
   const moduleLabel = MODULE_LABELS[language][activeNav];
@@ -143,7 +145,7 @@ export function Navbar({
       <div className="navbar-right">
         <button
           type="button"
-          className="navbar-model-pill mono"
+          className="navbar-model-pill"
           onClick={onGoSettings}
           title={tr(language, "Open model settings", "मॉडल सेटिंग्स खोलें", "मॉडेल सेटिंग्ज उघडा")}
         >
@@ -152,6 +154,20 @@ export function Navbar({
             {providerLabel} / {modelName}
           </span>
         </button>
+
+        <div className="navbar-lang-wrap" title={tr(language, "Language", "भाषा", "भाषा")}>
+          <Globe size={15} strokeWidth={1.75} aria-hidden="true" />
+          <select
+            className="navbar-lang-select"
+            aria-label={tr(language, "Language", "भाषा", "भाषा")}
+            value={language}
+            onChange={(e) => onLanguageChange(e.target.value as Language)}
+          >
+            <option value="en">English</option>
+            <option value="hi">हिन्दी</option>
+            <option value="mr">मराठी</option>
+          </select>
+        </div>
 
         <button
           type="button"

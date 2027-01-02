@@ -96,17 +96,7 @@ export function TriggersView({
   return (
     <div className="page-scroll">
       <div className="page-header">
-        <div>
-          <h1 className="page-title">{tr(language, "Triggers & actions", "ट्रिगर और एक्शन", "ट्रिगर आणि कृती")}</h1>
-          <p className="page-subtitle">
-            {tr(
-              language,
-              "Start saved workflows on a schedule or when a new file lands inside an allowed folder. Risky steps still pause for approval.",
-              "समय या नई फ़ाइल आने पर सहेजे गए वर्कफ़्लो शुरू करें। अनुमति वाले चरण हमेशा आपकी स्वीकृति के लिए रुकेंगे।",
-              "ठरलेल्या वेळी किंवा नवीन फाइल आल्यावर जतन केलेले वर्कफ्लो सुरू करा. जोखमीचे टप्पे नेहमी तुमची परवानगी घेतील."
-            )}
-          </p>
-        </div>
+        <h1 className="page-title">{tr(language, "Triggers & actions", "ट्रिगर और एक्शन", "ट्रिगर आणि कृती")}</h1>
       </div>
 
       <section className="settings-section" style={{ maxWidth: 820, marginBottom: 24 }}>

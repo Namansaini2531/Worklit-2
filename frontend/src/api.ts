@@ -3,6 +3,7 @@ import type {
   CatalogueStepSpec,
   DiscoveredModel,
   JournalEntry,
+  Language,
   ProviderStatus,
   RiskSummary,
   RunRecord,
@@ -176,6 +177,46 @@ export const api = {
 
   clearLogs: () => request<{ cleared_files: number }>("/api/maintenance/clear-logs", { method: "POST" }),
   emptyTrash: () => request<{ removed_items: number }>("/api/maintenance/empty-trash", { method: "POST" }),
+
+  transcribeSpeech: async (
+    audio: Blob,
+    language: Language
+  ): Promise<{ transcript: string; provider: string; model: string }> => {
+    const form = new FormData();
+    const ext = audio.type.includes("ogg")
+      ? "ogg"
+      : audio.type.includes("mp4")
+        ? "mp4"
+        : audio.type.includes("wav")
+          ? "wav"
+          : "webm";
+    form.append("audio", audio, `dictation.${ext}`);
+    form.append("language", language);
+    const headers = new Headers();
+    if (TOKEN) headers.set("X-Worklet-Token", TOKEN);
+    const resp = await fetch("/api/speech/transcribe", {
+      method: "POST",
+      headers,
+      body: form,
+    });
+    if (!resp.ok) {
+      let message = `Transcription failed (${resp.status})`;
+      try {
+        const data = await resp.json();
+        if (typeof data.detail === "string") {
+          message = data.detail;
+        } else if (data.detail?.message_hi && language !== "en") {
+          message = data.detail.message_hi;
+        } else if (data.detail?.message_en) {
+          message = data.detail.message_en;
+        }
+      } catch {
+        // fallback message
+      }
+      throw new Error(message);
+    }
+    return (await resp.json()) as { transcript: string; provider: string; model: string };
+  },
 
   exportKitbag: async (workflowId: string): Promise<void> => {
     const headers = new Headers();

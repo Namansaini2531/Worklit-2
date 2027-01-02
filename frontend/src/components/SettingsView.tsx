@@ -156,17 +156,7 @@ export function SettingsView({
   return (
     <div className="page-scroll">
       <div className="page-header">
-        <div>
-          <h1 className="page-title">{tr(lang, "Settings", "सेटिंग्स", "सेटिंग्ज")}</h1>
-          <p className="page-subtitle">
-            {tr(
-              lang,
-              "API keys are stored in Windows Credential Manager and never returned to this interface.",
-              "API कुंजियाँ केवल Windows Credential Manager में सुरक्षित रखी जाती हैं।",
-              "API किल्ल्या फक्त Windows Credential Manager मध्ये सुरक्षित ठेवल्या जातात."
-            )}
-          </p>
-        </div>
+        <h1 className="page-title">{tr(lang, "Settings", "सेटिंग्स", "सेटिंग्ज")}</h1>
       </div>
 
       <div className="settings-grid">

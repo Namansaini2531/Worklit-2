@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect, status
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect, status
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
@@ -51,6 +51,7 @@ from .packager import (
 )
 from .planner import describe_workflow_plain, draft_workflow, edit_workflow_with_model
 from .runner import RunManager
+from .speech import MAX_AUDIO_BYTES, transcribe_audio
 from .templates import get_template, list_templates
 from .triggers import TriggerEngine
 from .workflow_store import WorkflowStore
@@ -456,6 +457,35 @@ def create_app(
                 "message_en": exc.message_en,
                 "message_hi": exc.message_hi,
             }
+
+    @app.post("/api/speech/transcribe", dependencies=[Depends(require_token)])
+    async def api_transcribe_speech(
+        audio: UploadFile = File(...),
+        language: str = Form("en"),
+    ) -> dict[str, str]:
+        lang = language.lower().strip()
+        if lang not in ALLOWED_LANGUAGES:
+            lang = str(db.get_setting("language", "en"))
+        data = await audio.read(MAX_AUDIO_BYTES + 1)
+        if len(data) > MAX_AUDIO_BYTES:
+            raise HTTPException(status_code=413, detail="Audio recording is too large (max 10 MB).")
+        try:
+            result = transcribe_audio(
+                data,
+                mime_type=audio.content_type or "audio/webm",
+                language=lang,
+                routes=_current_routes(),
+                credentials=cred_store,
+                local_only=bool(db.get_setting("local_only", False)),
+            )
+            return result.to_dict()
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except ModelError as exc:
+            raise HTTPException(
+                status_code=503,
+                detail={"message_en": exc.message_en, "message_hi": exc.message_hi},
+            ) from exc
 
     # --- .worklet (and legacy .kitbag) export & two-stage verified import ---
 

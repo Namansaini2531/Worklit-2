@@ -1,52 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { api } from "../api";
 import type { Language } from "../types";
 import { tr } from "../i18n";
 
-interface SpeechRecognitionAlternativeLike {
-  transcript: string;
-}
-
-interface SpeechRecognitionResultLike {
-  isFinal: boolean;
-  length: number;
-  [index: number]: SpeechRecognitionAlternativeLike;
-}
-
-interface SpeechRecognitionResultListLike {
-  length: number;
-  [index: number]: SpeechRecognitionResultLike;
-}
-
-interface SpeechRecognitionEventLike extends Event {
-  results: SpeechRecognitionResultListLike;
-}
-
-interface SpeechRecognitionErrorEventLike extends Event {
-  error: string;
-}
-
-interface SpeechRecognitionLike extends EventTarget {
-  lang: string;
-  continuous: boolean;
-  interimResults: boolean;
-  maxAlternatives: number;
-  onstart: ((ev: Event) => void) | null;
-  onend: ((ev: Event) => void) | null;
-  onresult: ((ev: SpeechRecognitionEventLike) => void) | null;
-  onerror: ((ev: SpeechRecognitionErrorEventLike) => void) | null;
-  start(): void;
-  stop(): void;
-  abort(): void;
-}
-
-type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
-
-declare global {
-  interface Window {
-    SpeechRecognition?: SpeechRecognitionCtor;
-    webkitSpeechRecognition?: SpeechRecognitionCtor;
-  }
-}
+const MAX_RECORD_SECONDS = 90;
 
 const SPEECH_LOCALES: Record<Language, string> = {
   en: "en-IN",
@@ -54,50 +11,53 @@ const SPEECH_LOCALES: Record<Language, string> = {
   mr: "mr-IN",
 };
 
-function getRecognitionCtor(): SpeechRecognitionCtor | null {
-  if (typeof window === "undefined") return null;
-  return window.SpeechRecognition ?? window.webkitSpeechRecognition ?? null;
+function pickRecorderMime(): string {
+  if (typeof MediaRecorder === "undefined") return "";
+  const preferred = [
+    "audio/webm;codecs=opus",
+    "audio/webm",
+    "audio/ogg;codecs=opus",
+    "audio/ogg",
+    "audio/mp4",
+  ];
+  for (const mime of preferred) {
+    if (MediaRecorder.isTypeSupported(mime)) return mime;
+  }
+  return "";
 }
 
-function mapSpeechError(code: string, language: Language): string {
-  switch (code) {
-    case "not-allowed":
-    case "service-not-allowed":
-      return tr(
-        language,
-        "Microphone access was blocked. Allow mic permission in your browser.",
-        "माइक्रोफ़ोन की अनुमति रोकी गई है। ब्राउज़र में माइक की अनुमति दें।",
-        "मायक्रोफोन परवानगी नाकारली आहे. ब्राउझरमध्ये माइकची परवानगी द्या."
-      );
-    case "audio-capture":
-      return tr(
-        language,
-        "No microphone was found on this PC.",
-        "इस PC पर कोई माइक्रोफ़ोन नहीं मिला।",
-        "या PC वर कोणताही मायक्रोफोन सापडला नाही."
-      );
-    case "no-speech":
-      return tr(
-        language,
-        "No speech detected. Try speaking closer to the mic.",
-        "कोई आवाज़ नहीं सुनी गई। कृपया फिर से बोलें।",
-        "कोणताही आवाज ऐकू आला नाही. कृपया पुन्हा बोला."
-      );
-    case "network":
-      return tr(
-        language,
-        "Browser speech service could not be reached. Check your connection.",
-        "ब्राउज़र वॉइस सेवा से कनेक्शन नहीं हो सका।",
-        "ब्राउझर व्हॉइस सेवेशी संपर्क होऊ शकला नाही."
-      );
-    default:
-      return tr(
-        language,
-        "Voice input stopped unexpectedly. You can keep typing.",
-        "वॉइस इनपुट रुक गया। आप टाइप करना जारी रख सकते हैं।",
-        "व्हॉइस इनपुट थांबले. तुम्ही टाइप करणे सुरू ठेवू शकता."
-      );
+function mapMediaError(err: unknown, language: Language): string {
+  const name = err instanceof DOMException ? err.name : "";
+  if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+    return tr(
+      language,
+      "Microphone permission was denied. Allow mic access in your browser.",
+      "माइक्रोफ़ोन की अनुमति रोकी गई है। ब्राउज़र में माइक की अनुमति दें।",
+      "मायक्रोफोन परवानगी नाकारली आहे. ब्राउझरमध्ये माइकची परवानगी द्या."
+    );
   }
+  if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+    return tr(
+      language,
+      "No microphone was found on this PC.",
+      "इस PC पर कोई माइक्रोफ़ोन नहीं मिला।",
+      "या PC वर कोणताही मायक्रोफोन सापडला नाही."
+    );
+  }
+  if (name === "NotReadableError") {
+    return tr(
+      language,
+      "Microphone is busy in another app. Close it and try again.",
+      "माइक्रोफ़ोन किसी अन्य ऐप में उपयोग हो रहा है।",
+      "मायक्रोफोन दुसऱ्या अ‍ॅपमध्ये वापरला जात आहे."
+    );
+  }
+  return tr(
+    language,
+    "Could not start microphone recording. You can also press Win + H.",
+    "माइक्रोफ़ोन रिकॉर्डिंग शुरू नहीं हो सकी। आप Win + H भी दबा सकते हैं।",
+    "मायक्रोफोन रेकॉर्डिंग सुरू होऊ शकले नाही. तुम्ही Win + H देखील वापरू शकता."
+  );
 }
 
 interface UseSpeechToTextOptions {
@@ -107,13 +67,22 @@ interface UseSpeechToTextOptions {
 }
 
 export function useSpeechToText({ language, localOnly, onFinalText }: UseSpeechToTextOptions) {
-  const [supported] = useState<boolean>(() => getRecognitionCtor() !== null);
+  const [supported] = useState<boolean>(
+    () =>
+      typeof navigator !== "undefined" &&
+      Boolean(navigator.mediaDevices?.getUserMedia) &&
+      typeof MediaRecorder !== "undefined"
+  );
   const [listening, setListening] = useState(false);
-  const [interimText, setInterimText] = useState("");
+  const [transcribing, setTranscribing] = useState(false);
+  const [elapsedSec, setElapsedSec] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  const recRef = useRef<SpeechRecognitionLike | null>(null);
-  const finalSeenCountRef = useRef(0);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const timerRef = useRef<number | null>(null);
+  const cancelNextRef = useRef(false);
   const onFinalRef = useRef(onFinalText);
   const langRef = useRef(language);
 
@@ -125,151 +94,194 @@ export function useSpeechToText({ language, localOnly, onFinalText }: UseSpeechT
     langRef.current = language;
   }, [language]);
 
-  const stop = useCallback(() => {
-    const rec = recRef.current;
-    if (!rec) return;
-    try {
-      rec.stop();
-    } catch {
-      // Ignore stop errors when already inactive.
+  const releaseMedia = useCallback(() => {
+    if (timerRef.current !== null) {
+      window.clearInterval(timerRef.current);
+      timerRef.current = null;
     }
-  }, []);
-
-  const abortAndReset = useCallback(() => {
-    const rec = recRef.current;
-    recRef.current = null;
-    if (rec) {
-      rec.onresult = null;
-      rec.onerror = null;
-      rec.onend = null;
-      rec.onstart = null;
-      try {
-        rec.abort();
-      } catch {
-        // Ignore abort errors on teardown.
-      }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
     }
+    recorderRef.current = null;
     setListening(false);
-    setInterimText("");
-    finalSeenCountRef.current = 0;
+    setElapsedSec(0);
   }, []);
 
-  // Abort cleanly if user switches language or enables local-only mode while recording.
+  const stop = useCallback((cancel = false) => {
+    cancelNextRef.current = cancel;
+    const rec = recorderRef.current;
+    if (rec && rec.state !== "inactive") {
+      try {
+        rec.stop();
+      } catch {
+        releaseMedia();
+      }
+    } else {
+      releaseMedia();
+    }
+  }, [releaseMedia]);
+
+  // Cancel cleanly if user switches language or enables local-only while recording.
   useEffect(() => {
-    if (recRef.current) {
-      abortAndReset();
+    if (recorderRef.current) {
+      stop(true);
     }
     setError(null);
-  }, [language, localOnly, abortAndReset]);
+  }, [language, localOnly, stop]);
 
   useEffect(() => {
     return () => {
-      abortAndReset();
+      stop(true);
     };
-  }, [abortAndReset]);
+  }, [stop]);
 
-  const start = useCallback(() => {
+  const start = useCallback(async () => {
     setError(null);
+    if (transcribing) return;
     if (localOnly) {
       setError(
         tr(
           language,
-          "Voice input is disabled in Local-only mode because browser speech recognition uses a cloud service.",
-          "लोकल-ओनली मोड में वॉइस इनपुट बंद है क्योंकि ब्राउज़र स्पीच सेवा क्लाउड का उपयोग करती है।",
-          "लोकल-ओन्ली मोडमध्ये व्हॉइस इनपुट बंद आहे कारण ब्राउझर स्पीच सेवा क्लाउड वापरते."
+          "Voice transcription is disabled in Local-only mode. Turn it off or press Win + H.",
+          "लोकल-ओनली मोड में वॉइस इनपुट बंद है। इसे बंद करें या Win + H दबाएँ।",
+          "लोकल-ओन्ली मोडमध्ये व्हॉइस इनपुट बंद आहे. ते बंद करा किंवा Win + H दाबा."
         )
       );
       return;
     }
-    const Ctor = getRecognitionCtor();
-    if (!Ctor) {
+    if (!supported) {
       setError(
         tr(
           language,
-          "Voice input requires Microsoft Edge or Google Chrome.",
-          "वॉइस इनपुट के लिए Microsoft Edge या Google Chrome उपयोग करें।",
-          "व्हॉइस इनपुटसाठी Microsoft Edge किंवा Google Chrome वापरा."
+          "Microphone recording is not supported in this browser. Press Win + H instead.",
+          "इस ब्राउज़र में रिकॉर्डिंग समर्थित नहीं है। इसके बजाय Win + H दबाएँ।",
+          "या ब्राउझरमध्ये रेकॉर्डिंग उपलब्ध नाही. त्याऐवजी Win + H दाबा."
         )
       );
       return;
     }
 
-    abortAndReset();
-    const rec = new Ctor();
-    rec.lang = SPEECH_LOCALES[language];
-    rec.continuous = true;
-    rec.interimResults = true;
-    rec.maxAlternatives = 1;
-    finalSeenCountRef.current = 0;
+    cancelNextRef.current = false;
+    chunksRef.current = [];
 
-    rec.onstart = () => {
-      setListening(true);
-      setInterimText("");
-    };
-
-    rec.onresult = (event) => {
-      let newFinal = "";
-      let interim = "";
-      const total = event.results.length;
-      for (let i = 0; i < total; i += 1) {
-        const res = event.results[i];
-        const text = res[0]?.transcript?.trim() ?? "";
-        if (!text) continue;
-        if (res.isFinal) {
-          if (i >= finalSeenCountRef.current) {
-            newFinal = newFinal ? `${newFinal} ${text}` : text;
-            finalSeenCountRef.current = i + 1;
-          }
-        } else {
-          interim = interim ? `${interim} ${text}` : text;
-        }
-      }
-      if (newFinal) {
-        onFinalRef.current(newFinal);
-      }
-      setInterimText(interim);
-    };
-
-    rec.onerror = (event) => {
-      if (event.error === "aborted") return;
-      setError(mapSpeechError(event.error, langRef.current));
-    };
-
-    rec.onend = () => {
-      if (recRef.current === rec) {
-        recRef.current = null;
-      }
-      setListening(false);
-      setInterimText("");
-      finalSeenCountRef.current = 0;
-    };
-
-    recRef.current = rec;
+    let stream: MediaStream;
     try {
-      rec.start();
-    } catch {
-      abortAndReset();
-      setError(mapSpeechError("unknown", language));
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (err) {
+      setError(mapMediaError(err, language));
+      return;
     }
-  }, [abortAndReset, language, localOnly]);
+
+    const mimeType = pickRecorderMime();
+    let recorder: MediaRecorder;
+    try {
+      recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+    } catch (err) {
+      stream.getTracks().forEach((track) => track.stop());
+      setError(mapMediaError(err, language));
+      return;
+    }
+
+    streamRef.current = stream;
+    recorderRef.current = recorder;
+
+    recorder.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) {
+        chunksRef.current.push(ev.data);
+      }
+    };
+
+    recorder.onstop = async () => {
+      const shouldCancel = cancelNextRef.current;
+      const recordedType = recorder.mimeType || mimeType || "audio/webm";
+      const chunks = chunksRef.current;
+      chunksRef.current = [];
+      releaseMedia();
+
+      if (shouldCancel) return;
+      const blob = new Blob(chunks, { type: recordedType });
+      if (blob.size < 256) {
+        setError(
+          tr(
+            langRef.current,
+            "No audio captured. Hold briefly while speaking and try again.",
+            "कोई आवाज़ रिकॉर्ड नहीं हुई। कृपया फिर से बोलें।",
+            "कोणताही आवाज रेकॉर्ड झाला नाही. कृपया पुन्हा बोला."
+          )
+        );
+        return;
+      }
+
+      setTranscribing(true);
+      try {
+        const res = await api.transcribeSpeech(blob, langRef.current);
+        if (res.transcript.trim()) {
+          onFinalRef.current(res.transcript.trim());
+        } else {
+          setError(
+            tr(
+              langRef.current,
+              "No clear speech detected. Try speaking closer to the mic.",
+              "कोई स्पष्ट आवाज़ नहीं मिली। कृपया फिर से प्रयास करें।",
+              "स्पष्ट आवाज ऐकू आला नाही. कृपया पुन्हा प्रयत्न करा."
+            )
+          );
+        }
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : tr(
+                langRef.current,
+                "Transcription failed. Try again or press Win + H.",
+                "ऑडियो ट्रांसक्राइब नहीं हो सका। फिर कोशिश करें या Win + H दबाएँ।",
+                "ऑडिओ ट्रान्सक्राइब होऊ शकला नाही. पुन्हा प्रयत्न करा किंवा Win + H दाबा."
+              )
+        );
+      } finally {
+        setTranscribing(false);
+      }
+    };
+
+    try {
+      recorder.start();
+    } catch (err) {
+      releaseMedia();
+      setError(mapMediaError(err, language));
+      return;
+    }
+
+    setListening(true);
+    setElapsedSec(0);
+    const startedAt = Date.now();
+    timerRef.current = window.setInterval(() => {
+      const secs = Math.floor((Date.now() - startedAt) / 1000);
+      setElapsedSec(secs);
+      if (secs >= MAX_RECORD_SECONDS) {
+        stop(false);
+      }
+    }, 500);
+  }, [language, localOnly, releaseMedia, stop, supported, transcribing]);
 
   const toggle = useCallback(() => {
     if (listening) {
-      stop();
+      stop(false);
     } else {
-      start();
+      void start();
     }
   }, [listening, start, stop]);
 
   return {
     supported,
     listening,
-    interimText,
+    transcribing,
+    elapsedSec,
     error,
-    disabled: !supported || localOnly,
+    disabled: !supported || localOnly || transcribing,
     locale: SPEECH_LOCALES[language],
     toggle,
-    stop,
+    stop: () => stop(false),
     clearError: () => setError(null),
   };
 }
