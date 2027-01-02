@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from worklit.catalogue import compute_risk_summary
-from worklit.planner import describe_workflow_plain
-from worklit.templates import get_template, list_templates
+from worklet.catalogue import compute_risk_summary
+from worklet.planner import describe_workflow_plain
+from worklet.templates import get_template, list_templates
 
 
 def test_submission_assistant_template_valid_and_safe() -> None:

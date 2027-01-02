@@ -6,14 +6,14 @@ from pathlib import Path
 
 import pytest
 
-from worklit.config import WorklitPaths
-from worklit.journal import RunJournal
-from worklit.sandbox import PathSandbox
+from worklet.config import WorkletPaths
+from worklet.journal import RunJournal
+from worklet.sandbox import PathSandbox
 
 
 @pytest.fixture
-def kitbag_paths(tmp_path: Path) -> WorklitPaths:
-    return WorklitPaths.from_root(tmp_path / "kitbag_data").ensure_dirs()
+def kitbag_paths(tmp_path: Path) -> WorkletPaths:
+    return WorkletPaths.from_root(tmp_path / "kitbag_data").ensure_dirs()
 
 
 @pytest.fixture
@@ -40,7 +40,7 @@ def sandbox(allowed_workspace: dict[str, Path]) -> PathSandbox:
 
 
 @pytest.fixture
-def journal(kitbag_paths: WorklitPaths) -> RunJournal:
+def journal(kitbag_paths: WorkletPaths) -> RunJournal:
     return RunJournal(
         log_path=kitbag_paths.logs / "run-001.jsonl",
         run_id="run-001",

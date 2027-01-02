@@ -15,7 +15,7 @@ import type {
 } from "./types";
 
 function readLaunchToken(): string {
-  const meta = document.querySelector<HTMLMetaElement>('meta[name="worklit-token"]');
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="worklet-token"]');
   return meta?.content ?? "";
 }
 
@@ -24,7 +24,7 @@ const TOKEN = readLaunchToken();
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   if (TOKEN) {
-    headers.set("X-Worklit-Token", TOKEN);
+    headers.set("X-Worklet-Token", TOKEN);
   }
   if (init?.body && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
@@ -174,7 +174,7 @@ export const api = {
 
   exportKitbag: async (workflowId: string): Promise<void> => {
     const headers = new Headers();
-    if (TOKEN) headers.set("X-Worklit-Token", TOKEN);
+    if (TOKEN) headers.set("X-Worklet-Token", TOKEN);
     const resp = await fetch(`/api/packages/export/${encodeURIComponent(workflowId)}`, { headers });
     if (!resp.ok) {
       let message = `Export failed (${resp.status})`;
@@ -190,7 +190,7 @@ export const api = {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${workflowId}.kitbag`;
+    a.download = `${workflowId}.worklet`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -201,7 +201,7 @@ export const api = {
     const form = new FormData();
     form.append("file", file);
     const headers = new Headers();
-    if (TOKEN) headers.set("X-Worklit-Token", TOKEN);
+    if (TOKEN) headers.set("X-Worklet-Token", TOKEN);
     const resp = await fetch("/api/packages/import/stage", { method: "POST", headers, body: form });
     if (!resp.ok) {
       let message = `Import refused (${resp.status})`;

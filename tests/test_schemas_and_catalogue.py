@@ -6,19 +6,19 @@ import copy
 
 import pytest
 
-from worklit.catalogue import (
+from worklet.catalogue import (
     STEP_CATALOGUE,
     compute_risk_summary,
     is_url_domain_allowed,
     validate_and_compile_workflow,
 )
-from worklit.models import (
+from worklet.models import (
     HardcodedPathError,
     SchemaValidationError,
     SecretViolationError,
     UnknownStepError,
 )
-from worklit.schemas import SCHEMA_FILES, load_schema, validate_against_schema
+from worklet.schemas import SCHEMA_FILES, load_schema, validate_against_schema
 
 
 def _base_draft() -> dict:
@@ -247,7 +247,7 @@ def test_manifest_and_checksums_schema_validation() -> None:
         "risk_summary": compute_risk_summary(compiled),
         "has_prompts": False,
         "has_samples": True,
-        "compatibility": {"os": "windows", "min_app_version": "0.1.0", "engine": "worklit"},
+        "compatibility": {"os": "windows", "min_app_version": "0.1.0", "engine": "worklet"},
     }
     validate_against_schema("manifest", manifest)
 

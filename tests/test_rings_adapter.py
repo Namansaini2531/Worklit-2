@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from worklit.rings import RingsAdapter, RingsNotAvailableError, UnimplementedRingsAdapter
+from worklet.rings import RingsAdapter, RingsNotAvailableError, UnimplementedRingsAdapter
 
 
 def test_rings_adapter_is_unimplemented() -> None:

@@ -7,9 +7,9 @@ import json
 
 import pytest
 
-from worklit.model_adapter import FakeModelAdapter
-from worklit.models import ModelOfflineError, ModelResponseError
-from worklit.planner import draft_workflow, edit_workflow_with_model
+from worklet.model_adapter import FakeModelAdapter
+from worklet.models import ModelOfflineError, ModelResponseError
+from worklet.planner import draft_workflow, edit_workflow_with_model
 
 
 def _valid_draft(lang: str = "en") -> dict:
@@ -70,7 +70,7 @@ def test_broken_json_repaired_in_one_attempt() -> None:
     assert result.repaired is True
     assert result.attempts == 2
     assert len(fake.calls) == 2
-    assert "failed Worklit validation" in fake.calls[1][-1]["content"]
+    assert "failed Worklet validation" in fake.calls[1][-1]["content"]
 
 
 def test_unknown_step_triggers_repair_and_recovers() -> None:

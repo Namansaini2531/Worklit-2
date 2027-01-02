@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowDown, ArrowUp, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, CheckCircle2, Plus, RefreshCw, Trash2 } from "lucide-react";
 import type {
   AppSettings,
   BrowserMode,
@@ -49,6 +49,7 @@ export function SettingsView({
   onEmptyTrash,
 }: SettingsViewProps) {
   const [apiKeyInput, setApiKeyInput] = useState("");
+  const [keyFeedback, setKeyFeedback] = useState<string | null>(null);
   const [folderInput, setFolderInput] = useState("");
   const [demoFolderInput, setDemoFolderInput] = useState("");
   const [renamedDemo, setRenamedDemo] = useState(false);
@@ -100,6 +101,11 @@ export function SettingsView({
     if (!apiKeyInput.trim()) return;
     await onSaveKey(settings.provider, apiKeyInput.trim());
     setApiKeyInput(""); // Never keep key in UI state after saving.
+    setKeyFeedback(
+      isHi
+        ? "Windows Credential Manager में सुरक्षित रूप से सहेजी गई।"
+        : "Saved securely in Windows Credential Manager."
+    );
     // Auto-discover available models immediately after saving a key.
     await fetchModelsFor(settings.provider, settings.base_url);
   };
@@ -168,40 +174,78 @@ export function SettingsView({
                 const match = providers.find((p) => p.provider === next);
                 const nextModel = match?.default_model ?? settings.model;
                 setFallbackProvider(next);
+                setKeyFeedback(null);
                 void onSaveSettings({ provider: next, model: nextModel });
                 if (match?.has_api_key || match?.is_local) {
                   void fetchModelsFor(next, "");
                 }
               }}
             >
-              {["gemini", "groq", "openrouter", "ollama", "lmstudio"].map((p) => (
-                <option key={p} value={p}>
-                  {PROVIDER_LABELS[p]}
-                </option>
-              ))}
+              {["gemini", "groq", "openrouter", "ollama", "lmstudio"].map((p) => {
+                const info = providers.find((item) => item.provider === p);
+                const suffix = info?.is_local
+                  ? ""
+                  : info?.has_api_key
+                    ? isHi ? " · कुंजी सहेजी गई" : " · key saved"
+                    : isHi ? " · कुंजी नहीं" : " · no key";
+                return (
+                  <option key={p} value={p}>
+                    {PROVIDER_LABELS[p]}{suffix}
+                  </option>
+                );
+              })}
             </select>
           </div>
 
           {!isLocalProvider && (
             <div className="field">
-              <label>
-                {isHi ? "API कुंजी" : "API key"}{" "}
-                <span className="muted">
-                  ({currentProvider?.has_api_key ? "saved in Credential Manager" : "not set"})
-                </span>
-              </label>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                <label style={{ margin: 0 }}>{isHi ? "API कुंजी" : "API key"}</label>
+                {currentProvider?.has_api_key ? (
+                  <span className="badge status-ok">
+                    <CheckCircle2 size={12} strokeWidth={1.8} />
+                    {isHi ? "Credential Manager में सहेजी गई" : "Saved in Credential Manager"}
+                  </span>
+                ) : (
+                  <span className="badge risk-medium">
+                    <span className="badge-dot" />
+                    {isHi ? "सेट नहीं है" : "Not set"}
+                  </span>
+                )}
+              </div>
               <div className="input-row">
                 <input
                   className="input mono"
                   type="password"
-                  placeholder="Enter key to save securely"
+                  placeholder={
+                    currentProvider?.has_api_key
+                      ? isHi
+                        ? "•••••••••••• (बदलने के लिए नई कुंजी पेस्ट करें)"
+                        : "•••••••••••• (paste a new key to replace)"
+                      : isHi
+                        ? "सुरक्षित रूप से सहेजने के लिए कुंजी दर्ज करें"
+                        : "Enter key to save securely"
+                  }
                   value={apiKeyInput}
-                  onChange={(e) => setApiKeyInput(e.target.value)}
+                  onChange={(e) => {
+                    setApiKeyInput(e.target.value);
+                    if (keyFeedback) setKeyFeedback(null);
+                  }}
                 />
-                <button type="button" className="btn" onClick={() => void handleSaveKey()}>
-                  {isHi ? "सहेजें" : "Save key"}
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={!apiKeyInput.trim()}
+                  onClick={() => void handleSaveKey()}
+                >
+                  {currentProvider?.has_api_key
+                    ? isHi ? "कुंजी बदलें" : "Replace key"
+                    : isHi ? "कुंजी सहेजें" : "Save key"}
                 </button>
               </div>
+              {keyFeedback && (
+                <div style={{ fontSize: 12, color: "var(--ok)" }}>{keyFeedback}</div>
+              )}
             </div>
           )}
 
@@ -278,8 +322,8 @@ export function SettingsView({
           <h2>{isHi ? "मॉडल प्राथमिकता और फ़ॉलबैक क्रम" : "Model priority and fallback order"}</h2>
           <p className="muted" style={{ margin: 0, fontSize: 12 }}>
             {isHi
-              ? "प्राथमिक मॉडल दर-सीमा (429), टाइमआउट या ऑफ़लाइन होने पर Worklit क्रम से अगले फ़ॉलबैक मॉडल पर स्विच करता है।"
-              : "Requests try routes top-to-bottom. On rate limit (429), outage, or missing key, Worklit falls back to the next route automatically."}
+              ? "प्राथमिक मॉडल दर-सीमा (429), टाइमआउट या ऑफ़लाइन होने पर Worklet क्रम से अगले फ़ॉलबैक मॉडल पर स्विच करता है।"
+              : "Requests try routes top-to-bottom. On rate limit (429), outage, or missing key, Worklet falls back to the next route automatically."}
           </p>
 
           <div className="folder-chip-list">
@@ -412,12 +456,12 @@ export function SettingsView({
           <p className="muted" style={{ margin: 0, fontSize: 12 }}>
             {isHi
               ? "वर्कफ़्लो केवल इन्हीं फ़ोल्डरों के भीतर फ़ाइलों को पढ़ या बदल सकते हैं।"
-              : "Worklit's path sandbox refuses any path or symlink escaping these folders."}
+              : "Worklet's path sandbox refuses any path or symlink escaping these folders."}
           </p>
           <div className="input-row">
             <input
               className="input mono"
-              placeholder="C:\\Users\\you\\Documents\\WorklitDemo"
+              placeholder="C:\\Users\\you\\Documents\\WorkletDemo"
               value={folderInput}
               onChange={(e) => setFolderInput(e.target.value)}
             />

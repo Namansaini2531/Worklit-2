@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from worklit.models import HardcodedPathError, PathTraversalError, SandboxError, SensitiveFileError
-from worklit.sandbox import PathSandbox, validate_safe_relative_path
+from worklet.models import HardcodedPathError, PathTraversalError, SandboxError, SensitiveFileError
+from worklet.sandbox import PathSandbox, validate_safe_relative_path
 
 
 def test_valid_role_resolution(sandbox: PathSandbox, allowed_workspace: dict[str, Path]) -> None:

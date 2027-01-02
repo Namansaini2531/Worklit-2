@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from worklit.browser_backend import ElementNotFoundError, FakeBrowserBackend
-from worklit.browser_engine import BrowserActionPausedError, BrowserEngine
-from worklit.browser_models import (
+from worklet.browser_backend import ElementNotFoundError, FakeBrowserBackend
+from worklet.browser_engine import BrowserActionPausedError, BrowserEngine
+from worklet.browser_models import (
     BrowserPreference,
     BrowserState,
     CandidateElement,
@@ -16,16 +16,16 @@ from worklit.browser_models import (
     ReceiptStatus,
     SwitchReason,
 )
-from worklit.config import WorklitPaths
-from worklit.domain_guard import DomainBlockedError, DomainGuard
-from worklit.journal import RunJournal
-from worklit.model_adapter import FakeModelAdapter
-from worklit.models import SecretViolationError, SensitiveFileError, WorklitError
-from worklit.sandbox import PathSandbox
+from worklet.config import WorkletPaths
+from worklet.domain_guard import DomainBlockedError, DomainGuard
+from worklet.journal import RunJournal
+from worklet.model_adapter import FakeModelAdapter
+from worklet.models import SecretViolationError, SensitiveFileError, WorkletError
+from worklet.sandbox import PathSandbox
 
 
 def _make_engine(
-    kitbag_paths: WorklitPaths,
+    kitbag_paths: WorkletPaths,
     journal: RunJournal,
     backend: FakeBrowserBackend,
     *,
@@ -50,7 +50,7 @@ def _make_engine(
 
 
 def test_login_wall_headless_to_headed_to_headless_preserves_session_cookies(
-    kitbag_paths: WorklitPaths,
+    kitbag_paths: WorkletPaths,
     journal: RunJournal,
 ) -> None:
     login_url = "http://127.0.0.1:8099/login"
@@ -99,7 +99,7 @@ def test_login_wall_headless_to_headed_to_headless_preserves_session_cookies(
 
 
 def test_visible_preference_stays_headed_after_handover(
-    kitbag_paths: WorklitPaths,
+    kitbag_paths: WorkletPaths,
     journal: RunJournal,
 ) -> None:
     login_url = "http://127.0.0.1:8099/login"
@@ -121,7 +121,7 @@ def test_visible_preference_stays_headed_after_handover(
 
 
 def test_no_second_submit_on_receipt_or_rerun_and_unclear_pauses(
-    kitbag_paths: WorklitPaths,
+    kitbag_paths: WorkletPaths,
     journal: RunJournal,
 ) -> None:
     confirm_url = "http://127.0.0.1:8099/confirm"
@@ -167,7 +167,7 @@ def test_no_second_submit_on_receipt_or_rerun_and_unclear_pauses(
 
 
 def test_element_failure_twice_switches_to_headed_and_blocks_mid_action_switch(
-    kitbag_paths: WorklitPaths,
+    kitbag_paths: WorkletPaths,
     journal: RunJournal,
 ) -> None:
     url = "http://127.0.0.1:8099/upload"
@@ -181,7 +181,7 @@ def test_element_failure_twice_switches_to_headed_and_blocks_mid_action_switch(
     # Simulate mid-action switch refusal.
     engine._in_action = True
     assert engine.request_watch() is False
-    with pytest.raises(WorklitError):
+    with pytest.raises(WorkletError):
         engine.switch_mode(BrowserState.HEADED, SwitchReason.USER_WATCH)
     engine._in_action = False
     engine._pending_switch = None
@@ -198,7 +198,7 @@ def test_element_failure_twice_switches_to_headed_and_blocks_mid_action_switch(
 
 
 def test_redirect_to_unlisted_domain_and_secret_actions_blocked(
-    kitbag_paths: WorklitPaths,
+    kitbag_paths: WorkletPaths,
     journal: RunJournal,
     sandbox: PathSandbox,
     allowed_workspace: dict[str, Path],
@@ -231,12 +231,12 @@ def test_redirect_to_unlisted_domain_and_secret_actions_blocked(
     # Sandboxed download writes safely inside allowed folder and refuses traversal names.
     saved = engine.execute_download({"text": "Download"}, allowed_workspace["output"], "receipt.txt", step_id="dl_1")
     assert saved.is_file()
-    with pytest.raises(WorklitError):
+    with pytest.raises(WorkletError):
         engine.execute_download({"text": "Download"}, allowed_workspace["output"], "../evil.txt", step_id="dl_bad")
 
 
 def test_ambiguous_click_uses_model_choice_from_code_candidates(
-    kitbag_paths: WorklitPaths,
+    kitbag_paths: WorkletPaths,
     journal: RunJournal,
 ) -> None:
     url = "http://127.0.0.1:8099/confirm"

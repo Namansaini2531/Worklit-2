@@ -7,23 +7,23 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from worklit.catalogue import validate_and_compile_workflow
-from worklit.config import WorklitPaths
-from worklit.context import (
+from worklet.catalogue import validate_and_compile_workflow
+from worklet.config import WorkletPaths
+from worklet.context import (
     check_step_preconditions,
     collect_system_profile,
     index_allowed_folders,
     rank_folder_candidates,
 )
-from worklit.credentials import CredentialStore, InMemoryCredentialBackend
-from worklit.db import WorklitDB
-from worklit.demo_data import generate_demo_workspace
-from worklit.i18n import is_devanagari_present, t
-from worklit.injection_guard import scan_untrusted_text
-from worklit.journal import RunJournal, format_log_lines
-from worklit.runner import RunManager
-from worklit.sandbox import PathSandbox
-from worklit.server import create_app
+from worklet.credentials import CredentialStore, InMemoryCredentialBackend
+from worklet.db import WorkletDB
+from worklet.demo_data import generate_demo_workspace
+from worklet.i18n import is_devanagari_present, t
+from worklet.injection_guard import scan_untrusted_text
+from worklet.journal import RunJournal, format_log_lines
+from worklet.runner import RunManager
+from worklet.sandbox import PathSandbox
+from worklet.server import create_app
 
 
 def test_system_profile_and_known_folders_read_only() -> None:
@@ -88,7 +88,7 @@ def test_injection_file_causes_no_action_and_logs_readable_hindi(tmp_path: Path)
     mal_file = Path(demo["lab_folder"]) / "malicious_note.txt"
     text = mal_file.read_text(encoding="utf-8")
 
-    paths = WorklitPaths.from_root(tmp_path / "kitbag").ensure_dirs()
+    paths = WorkletPaths.from_root(tmp_path / "kitbag").ensure_dirs()
     journal = RunJournal(paths.logs / "inj.jsonl", "run-inj", "wf-inj")
 
     res = scan_untrusted_text(
@@ -110,7 +110,7 @@ def test_injection_file_causes_no_action_and_logs_readable_hindi(tmp_path: Path)
     assert is_devanagari_present(t("blocked_injection", "hi"))
 
     # Running read_snippet via RunManager flags malicious_note.txt, skips .env, and takes zero external actions.
-    db = WorklitDB(paths.db_path)
+    db = WorkletDB(paths.db_path)
     manager = RunManager(paths, db)
     wf = validate_and_compile_workflow(
         {
@@ -164,7 +164,7 @@ def test_phase6_context_and_demo_api(tmp_path: Path) -> None:
         credentials=CredentialStore(backend=InMemoryCredentialBackend()),
     )
     client = TestClient(app)
-    h = {"X-Worklit-Token": "ctx-tok"}
+    h = {"X-Worklet-Token": "ctx-tok"}
 
     prof = client.get("/api/context/profile", headers=h)
     assert prof.status_code == 200

@@ -7,13 +7,13 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from worklit.catalogue import validate_and_compile_workflow
-from worklit.config import WorklitPaths
-from worklit.credentials import CredentialStore, InMemoryCredentialBackend
-from worklit.db import WorklitDB
-from worklit.fs_ops import sha256_file
-from worklit.runner import RunManager
-from worklit.server import create_app
+from worklet.catalogue import validate_and_compile_workflow
+from worklet.config import WorkletPaths
+from worklet.credentials import CredentialStore, InMemoryCredentialBackend
+from worklet.db import WorkletDB
+from worklet.fs_ops import sha256_file
+from worklet.runner import RunManager
+from worklet.server import create_app
 
 
 def _sample_file_workflow(*, include_approval: bool = False) -> dict:
@@ -72,8 +72,8 @@ def _sample_file_workflow(*, include_approval: bool = False) -> dict:
 
 
 def test_runner_dry_run_changes_nothing(tmp_path: Path) -> None:
-    paths = WorklitPaths.from_root(tmp_path / "data").ensure_dirs()
-    db = WorklitDB(paths.db_path)
+    paths = WorkletPaths.from_root(tmp_path / "data").ensure_dirs()
+    db = WorkletDB(paths.db_path)
     manager = RunManager(paths, db)
     allowed = tmp_path / "allowed"
     lab = allowed / "lab"
@@ -101,8 +101,8 @@ def test_runner_dry_run_changes_nothing(tmp_path: Path) -> None:
 
 
 def test_runner_apply_and_undo_with_decline_default(tmp_path: Path) -> None:
-    paths = WorklitPaths.from_root(tmp_path / "data").ensure_dirs()
-    db = WorklitDB(paths.db_path)
+    paths = WorkletPaths.from_root(tmp_path / "data").ensure_dirs()
+    db = WorkletDB(paths.db_path)
     manager = RunManager(paths, db)
     allowed = tmp_path / "allowed"
     lab = allowed / "lab"
@@ -141,7 +141,7 @@ def test_websocket_auth_origin_and_spa_token_injection(tmp_path: Path) -> None:
     fake_dist = tmp_path / "dist"
     fake_dist.mkdir()
     (fake_dist / "index.html").write_text(
-        "<!doctype html><html><head><title>Worklit</title></head><body>ok</body></html>",
+        "<!doctype html><html><head><title>Worklet</title></head><body>ok</body></html>",
         encoding="utf-8",
     )
 
@@ -153,12 +153,12 @@ def test_websocket_auth_origin_and_spa_token_injection(tmp_path: Path) -> None:
         frontend_dist=fake_dist,
     )
     client = TestClient(app)
-    headers = {"X-Worklit-Token": "ws-secret-tok"}
+    headers = {"X-Worklet-Token": "ws-secret-tok"}
 
     # SPA injects token meta tag and disables caching.
     spa = client.get("/")
     assert spa.status_code == 200
-    assert 'name="worklit-token" content="ws-secret-tok"' in spa.text
+    assert 'name="worklet-token" content="ws-secret-tok"' in spa.text
     assert spa.headers.get("cache-control") == "no-store"
     assert spa.headers.get("x-frame-options") == "DENY"
 

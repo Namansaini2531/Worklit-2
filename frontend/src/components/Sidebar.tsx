@@ -23,7 +23,7 @@ const LABELS: Record<Language, Record<NavModule, string>> = {
   },
 };
 
-function WorklitMark() {
+function WorkletMark() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <rect x="3" y="3" width="18" height="18" rx="5" stroke="#eceef2" strokeWidth="1.6" />
@@ -44,9 +44,8 @@ export function Sidebar({ active, onSelect, language, onLanguageChange }: Sideba
   return (
     <aside className="sidebar">
       <div className="brand-row">
-        <WorklitMark />
-        <span className="brand-name">Worklit</span>
-        <span className="brand-engine mono">local</span>
+        <WorkletMark />
+        <span className="brand-name">Worklet</span>
       </div>
 
       <nav className="nav-list" aria-label="Primary navigation">
@@ -79,9 +78,6 @@ export function Sidebar({ active, onSelect, language, onLanguageChange }: Sideba
           >
             हिन्दी
           </button>
-        </div>
-        <div className="muted" style={{ fontSize: 11, paddingLeft: 4 }}>
-          {language === "hi" ? "सिर्फ़ 127.0.0.1 पर चलता है" : "Bound to 127.0.0.1 only"}
         </div>
       </div>
     </aside>

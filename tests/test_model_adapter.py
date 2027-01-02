@@ -7,13 +7,13 @@ import json
 import httpx
 import pytest
 
-from worklit.credentials import CredentialStore, InMemoryCredentialBackend
-from worklit.model_adapter import (
+from worklet.credentials import CredentialStore, InMemoryCredentialBackend
+from worklet.model_adapter import (
     FakeModelAdapter,
     RoutingModelAdapter,
     build_model_adapter,
 )
-from worklit.models import (
+from worklet.models import (
     LocalOnlyViolationError,
     MissingApiKeyError,
     ModelError,
@@ -248,7 +248,7 @@ def test_routing_adapter_fails_over_in_priority_order_and_respects_local_only() 
 
 def test_settings_model_routes_and_models_api(tmp_path) -> None:
     from fastapi.testclient import TestClient
-    from worklit.server import create_app
+    from worklet.server import create_app
 
     app = create_app(
         data_dir=str(tmp_path / "data"),
@@ -256,7 +256,7 @@ def test_settings_model_routes_and_models_api(tmp_path) -> None:
         credentials=_cred_store_with(gemini="FAKE_GEM"),
     )
     client = TestClient(app)
-    h = {"X-Worklit-Token": "rt-tok"}
+    h = {"X-Worklet-Token": "rt-tok"}
 
     save = client.post(
         "/api/settings",

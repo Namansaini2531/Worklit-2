@@ -7,19 +7,19 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from worklit.catalogue import validate_and_compile_workflow
-from worklit.config import WorklitPaths
-from worklit.credentials import CredentialStore, InMemoryCredentialBackend
-from worklit.db import WorklitDB
-from worklit.runner import RunManager
-from worklit.server import create_app
-from worklit.templates import get_template
-from worklit.workflow_store import WorkflowStore
+from worklet.catalogue import validate_and_compile_workflow
+from worklet.config import WorkletPaths
+from worklet.credentials import CredentialStore, InMemoryCredentialBackend
+from worklet.db import WorkletDB
+from worklet.runner import RunManager
+from worklet.server import create_app
+from worklet.templates import get_template
+from worklet.workflow_store import WorkflowStore
 
 
 def test_chain_organizer_output_becomes_submission_input_and_undo_restores(tmp_path: Path) -> None:
-    paths = WorklitPaths.from_root(tmp_path / "data").ensure_dirs()
-    db = WorklitDB(paths.db_path)
+    paths = WorkletPaths.from_root(tmp_path / "data").ensure_dirs()
+    db = WorkletDB(paths.db_path)
     store = WorkflowStore(paths, db)
     manager = RunManager(paths, db, store=store)
 
@@ -178,8 +178,8 @@ def test_chain_organizer_output_becomes_submission_input_and_undo_restores(tmp_p
 
 
 def test_chain_cycle_and_decline_blocked(tmp_path: Path) -> None:
-    paths = WorklitPaths.from_root(tmp_path / "data").ensure_dirs()
-    db = WorklitDB(paths.db_path)
+    paths = WorkletPaths.from_root(tmp_path / "data").ensure_dirs()
+    db = WorkletDB(paths.db_path)
     store = WorkflowStore(paths, db)
     manager = RunManager(paths, db, store=store)
     allowed = tmp_path / "allowed"
@@ -243,7 +243,7 @@ def test_gallery_templates_compile_and_serve_categories(tmp_path: Path) -> None:
         credentials=CredentialStore(backend=InMemoryCredentialBackend()),
     )
     client = TestClient(app)
-    resp = client.get("/api/templates", headers={"X-Worklit-Token": "gal-tok"})
+    resp = client.get("/api/templates", headers={"X-Worklet-Token": "gal-tok"})
     assert resp.status_code == 200
     items = resp.json()["templates"]
     assert len(items) == 4

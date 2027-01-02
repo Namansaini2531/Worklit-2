@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from worklit.credentials import CredentialStore, InMemoryCredentialBackend
-from worklit.models import CredentialStoreError
+from worklet.credentials import CredentialStore, InMemoryCredentialBackend
+from worklet.models import CredentialStoreError
 
 
 def test_credential_store_crud_and_validation() -> None:

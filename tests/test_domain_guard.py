@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from worklit.domain_guard import DomainBlockedError, DomainGuard
-from worklit.journal import RunJournal
+from worklet.domain_guard import DomainBlockedError, DomainGuard
+from worklet.journal import RunJournal
 
 
 def test_domain_guard_allows_exact_manifest_domains(journal: RunJournal) -> None:

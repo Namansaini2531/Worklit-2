@@ -1,8 +1,8 @@
-# Worklit
+# Worklet
 
 Safe, portable, auditable agentic workflows for Windows (INCURSION 2027 · track ROGUE PROTOCOL · problem statement RP-3).
 
-> **Engine note:** This prototype runs exclusively on Worklit's own local execution engine (`engine: "worklit"`). Rings access is reserved for Round 3 finalists; [rings.py](src/worklit/rings.py) defines an unimplemented `RingsAdapter` boundary with no invented Rings API or format.
+> **Engine note:** This prototype runs exclusively on Worklet's own local execution engine (`engine: "worklet"`). Rings access is reserved for Round 3 finalists; [rings.py](src/worklet/rings.py) defines an unimplemented `RingsAdapter` boundary with no invented Rings API or format.
 
 ## Quick start
 
@@ -14,11 +14,11 @@ python -m pytest -v
 npm --prefix frontend install
 npm --prefix frontend run build
 
-# 3. Start Worklit (127.0.0.1:8765, opens browser automatically)
-python -m worklit
+# 3. Start Worklet (127.0.0.1:8765, opens browser automatically)
+python -m worklet
 
 # 4. In a second terminal, start the local synthetic mock portal (127.0.0.1:8099)
-python -m worklit.mock_portal
+python -m worklet.mock_portal
 ```
 
 Mock portal demo credentials (strictly synthetic): `demo_student` / `synthetic-demo-only`.
@@ -33,7 +33,7 @@ pip install playwright keyring python-pptx pyinstaller
 
 - `playwright` uses the installed Microsoft Edge browser (`channel="msedge"`).
 - `keyring` stores AI API keys in Windows Credential Manager (never in logs, SQLite, `.kitbag` packages, or the frontend).
-- `pyinstaller` builds `dist\Worklit.exe` via:
+- `pyinstaller` builds `dist\Worklet.exe` via:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1

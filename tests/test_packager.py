@@ -10,11 +10,11 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from worklit.config import WorklitPaths
-from worklit.credentials import CredentialStore, InMemoryCredentialBackend
-from worklit.db import WorklitDB
-from worklit.models import SecretViolationError
-from worklit.packager import (
+from worklet.config import WorkletPaths
+from worklet.credentials import CredentialStore, InMemoryCredentialBackend
+from worklet.db import WorkletDB
+from worklet.models import SecretViolationError
+from worklet.packager import (
     MAX_ENTRY_BYTES,
     PackageError,
     cancel_import_stage,
@@ -22,9 +22,9 @@ from worklit.packager import (
     export_kitbag,
     stage_import_kitbag,
 )
-from worklit.server import create_app
-from worklit.templates import get_template
-from worklit.workflow_store import WorkflowStore
+from worklet.server import create_app
+from worklet.templates import get_template
+from worklet.workflow_store import WorkflowStore
 
 
 def test_export_and_import_on_clean_second_profile(tmp_path: Path) -> None:
@@ -47,8 +47,8 @@ def test_export_and_import_on_clean_second_profile(tmp_path: Path) -> None:
         assert "cookies" not in joined and ".env" not in joined and "profile" not in joined
 
     # Simulate a completely fresh PC profile (%LOCALAPPDATA%\Kitbag equivalent).
-    fresh_paths = WorklitPaths.from_root(tmp_path / "clean_pc_kitbag").ensure_dirs()
-    fresh_db = WorklitDB(fresh_paths.db_path)
+    fresh_paths = WorkletPaths.from_root(tmp_path / "clean_pc_kitbag").ensure_dirs()
+    fresh_db = WorkletDB(fresh_paths.db_path)
 
     staged = stage_import_kitbag(pkg_path, fresh_paths)
     assert staged.manifest["id"] == "submission_assistant"
@@ -80,7 +80,7 @@ def test_tampered_package_checksum_and_manifest_lies_refused(tmp_path: Path) -> 
     wf = get_template("study_folder_organizer")
     good_pkg = tmp_path / "good.kitbag"
     export_kitbag(wf, good_pkg)
-    clean_paths = WorklitPaths.from_root(tmp_path / "pc").ensure_dirs()
+    clean_paths = WorkletPaths.from_root(tmp_path / "pc").ensure_dirs()
 
     # 1. Modify workflow.json without updating checksums.json.
     tampered_bytes_pkg = tmp_path / "tampered_wf.kitbag"
@@ -139,7 +139,7 @@ def test_tampered_package_checksum_and_manifest_lies_refused(tmp_path: Path) -> 
 
 
 def test_traversal_symlink_oversize_executable_and_secrets_rejected(tmp_path: Path) -> None:
-    paths = WorklitPaths.from_root(tmp_path / "pc").ensure_dirs()
+    paths = WorkletPaths.from_root(tmp_path / "pc").ensure_dirs()
 
     # Path traversal entry.
     trav_pkg = tmp_path / "trav.kitbag"
@@ -195,7 +195,7 @@ def test_package_api_export_stage_commit_and_cancel(tmp_path: Path) -> None:
         credentials=CredentialStore(backend=InMemoryCredentialBackend()),
     )
     client = TestClient(app)
-    headers = {"X-Worklit-Token": "pkg-tok"}
+    headers = {"X-Worklet-Token": "pkg-tok"}
 
     # Install template on PC 1 and export.
     assert client.post("/api/gallery/install/study_folder_organizer", headers=headers).status_code == 200
@@ -211,7 +211,7 @@ def test_package_api_export_stage_commit_and_cancel(tmp_path: Path) -> None:
         credentials=CredentialStore(backend=InMemoryCredentialBackend()),
     )
     client2 = TestClient(app2)
-    h2 = {"X-Worklit-Token": "pkg-tok-2"}
+    h2 = {"X-Worklet-Token": "pkg-tok-2"}
 
     staged = client2.post(
         "/api/packages/import/stage",

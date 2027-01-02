@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://worklit.local/schemas/planner_draft.schema.json",
-  "title": "Worklit Planner Draft",
+  "$id": "https://worklet.local/schemas/planner_draft.schema.json",
+  "title": "Worklet Planner Draft",
   "description": "Strict schema for raw model-proposed workflow drafts. The model cannot supply risk, requires_approval, permissions, or metadata — code computes and enforces all of them.",
   "type": "object",
   "additionalProperties": false,

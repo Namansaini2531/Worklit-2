@@ -67,8 +67,8 @@ export function NewWorkflowView(props: NewWorkflowViewProps) {
           </h1>
           <p className="home-desc">
             {isHi
-              ? "अपना बार-बार होने वाला काम लिखें। Worklit एक जाँचने योग्य, अनुमति-आधारित और Undo करने योग्य योजना बनाता है।"
-              : "Describe a repeated chore in plain English or Hindi. Worklit drafts a validated, permission-gated plan that never runs raw shell code."}
+              ? "अपना बार-बार होने वाला काम लिखें। Worklet एक जाँचने योग्य, अनुमति-आधारित और Undo करने योग्य योजना बनाता है।"
+              : "Describe a repeated chore in plain English or Hindi. Worklet drafts a validated, permission-gated plan that never runs raw shell code."}
           </p>
 
           <div className="composer-card">

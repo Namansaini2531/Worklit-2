@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from worklit.browser_models import CandidateElement, PageSnapshot, ReceiptStatus, SwitchReason
-from worklit.model_adapter import FakeModelAdapter
-from worklit.page_inspector import (
+from worklet.browser_models import CandidateElement, PageSnapshot, ReceiptStatus, SwitchReason
+from worklet.model_adapter import FakeModelAdapter
+from worklet.page_inspector import (
     check_for_receipt,
     choose_candidate_with_model,
     detect_human_gate,

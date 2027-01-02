@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://worklit.local/schemas/workflow.schema.json",
-  "title": "Worklit Workflow",
+  "$id": "https://worklet.local/schemas/workflow.schema.json",
+  "title": "Worklet Workflow",
   "description": "Compiled and validated workflow stored locally and packaged in .kitbag files. Risk and requires_approval are always computed by code, never taken from a model.",
   "type": "object",
   "additionalProperties": false,

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://worklit.local/schemas/journal_entry.schema.json",
-  "title": "Worklit Journal Entry",
+  "$id": "https://worklet.local/schemas/journal_entry.schema.json",
+  "title": "Worklet Journal Entry",
   "description": "Single JSON-lines entry in a run audit journal. Never contains file contents, passwords, cookies, or API keys.",
   "type": "object",
   "additionalProperties": false,

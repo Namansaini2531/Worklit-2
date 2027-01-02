@@ -76,7 +76,7 @@ export function App() {
       setRuns(r.runs);
       setSystemProfile(prof);
     } catch (err) {
-      flash("error", err instanceof Error ? err.message : "Failed to connect to local Worklit server.");
+      flash("error", err instanceof Error ? err.message : "Failed to connect to local Worklet server.");
     }
   };
 
@@ -360,7 +360,7 @@ export function App() {
     if (!targetId) return;
     try {
       await api.exportKitbag(targetId);
-      flash("success", `Exported ${targetId}.kitbag.`);
+      flash("success", `Exported ${targetId}.worklet.`);
     } catch (err) {
       flash("error", err instanceof Error ? err.message : "Export failed.");
     }

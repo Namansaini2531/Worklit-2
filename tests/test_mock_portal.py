@@ -8,11 +8,11 @@ import zipfile
 import pytest
 from fastapi.testclient import TestClient
 
-from worklit.browser_models import PageSnapshot, SwitchReason
-from worklit.domain_guard import DomainBlockedError, DomainGuard
-from worklit.journal import RunJournal
-from worklit.mock_portal import DEMO_PASSCODE, DEMO_USERNAME, create_mock_portal_app
-from worklit.page_inspector import detect_human_gate
+from worklet.browser_models import PageSnapshot, SwitchReason
+from worklet.domain_guard import DomainBlockedError, DomainGuard
+from worklet.journal import RunJournal
+from worklet.mock_portal import DEMO_PASSCODE, DEMO_USERNAME, create_mock_portal_app
+from worklet.page_inspector import detect_human_gate
 
 
 def _tiny_zip_bytes() -> bytes:

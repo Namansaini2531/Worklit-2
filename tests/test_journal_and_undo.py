@@ -7,18 +7,18 @@ from pathlib import Path
 
 import pytest
 
-from worklit.config import WorklitPaths
-from worklit.fs_ops import SandboxedFileOps, sha256_file
-from worklit.journal import RunJournal, format_log_lines
-from worklit.models import SandboxError, SensitiveFileError
-from worklit.sandbox import PathSandbox
-from worklit.undo import WEB_UNDO_EN, undo_run
+from worklet.config import WorkletPaths
+from worklet.fs_ops import SandboxedFileOps, sha256_file
+from worklet.journal import RunJournal, format_log_lines
+from worklet.models import SandboxError, SensitiveFileError
+from worklet.sandbox import PathSandbox
+from worklet.undo import WEB_UNDO_EN, undo_run
 
 
 def test_dry_run_changes_nothing(
     sandbox: PathSandbox,
     journal: RunJournal,
-    kitbag_paths: WorklitPaths,
+    kitbag_paths: WorkletPaths,
     allowed_workspace: dict[str, Path],
 ) -> None:
     src = allowed_workspace["lab"] / "draft.txt"
@@ -50,7 +50,7 @@ def test_dry_run_changes_nothing(
 def test_apply_then_undo_restores_names_and_hashes(
     sandbox: PathSandbox,
     journal: RunJournal,
-    kitbag_paths: WorklitPaths,
+    kitbag_paths: WorkletPaths,
     allowed_workspace: dict[str, Path],
 ) -> None:
     f_copy = allowed_workspace["lab"] / "report.txt"
@@ -113,7 +113,7 @@ def test_apply_then_undo_restores_names_and_hashes(
 def test_undo_never_overwrites_existing_file(
     sandbox: PathSandbox,
     journal: RunJournal,
-    kitbag_paths: WorklitPaths,
+    kitbag_paths: WorkletPaths,
     allowed_workspace: dict[str, Path],
 ) -> None:
     src = allowed_workspace["lab"] / "item.txt"
@@ -132,7 +132,7 @@ def test_undo_never_overwrites_existing_file(
 def test_undo_refuses_to_remove_modified_created_file(
     sandbox: PathSandbox,
     journal: RunJournal,
-    kitbag_paths: WorklitPaths,
+    kitbag_paths: WorkletPaths,
     allowed_workspace: dict[str, Path],
 ) -> None:
     report = allowed_workspace["output"] / "notes.md"
@@ -148,7 +148,7 @@ def test_undo_refuses_to_remove_modified_created_file(
 def test_sensitive_file_blocked_and_logged(
     sandbox: PathSandbox,
     journal: RunJournal,
-    kitbag_paths: WorklitPaths,
+    kitbag_paths: WorkletPaths,
     allowed_workspace: dict[str, Path],
 ) -> None:
     env_file = allowed_workspace["lab"] / ".env"
@@ -198,7 +198,7 @@ def test_no_secrets_or_file_contents_in_journal_and_hindi_readable(journal: RunJ
 def test_write_report_refuses_overwrite(
     sandbox: PathSandbox,
     journal: RunJournal,
-    kitbag_paths: WorklitPaths,
+    kitbag_paths: WorkletPaths,
     allowed_workspace: dict[str, Path],
 ) -> None:
     target = allowed_workspace["output"] / "exists.md"

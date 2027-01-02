@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://worklit.local/schemas/manifest.schema.json",
+  "$id": "https://worklet.local/schemas/manifest.schema.json",
   "title": "Kitbag Package Manifest",
   "description": "Metadata manifest inside a .kitbag workflow package.",
   "type": "object",
@@ -130,7 +130,7 @@
       "properties": {
         "os": { "const": "windows" },
         "min_app_version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
-        "engine": { "const": "worklit" }
+        "engine": { "const": "worklet" }
       }
     }
   }

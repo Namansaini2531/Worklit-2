@@ -254,28 +254,49 @@ textarea:focus-visible {
 }
 
 .composer-card {
-  background: var(--panel);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-panel);
-  padding: 16px;
+  background: #1c1e24;
+  border: 1px solid rgba(235, 237, 242, 0.11);
+  border-radius: 16px;
+  padding: 16px 18px 14px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  transition: border-color 150ms var(--ease), background-color 150ms var(--ease);
+}
+
+.composer-card:focus-within {
+  background: #1f2228;
+  border-color: rgba(235, 237, 242, 0.26);
 }
 
 .composer-textarea {
   width: 100%;
-  min-height: 92px;
+  min-height: 84px;
+  padding: 2px 0;
   border: none;
   background: transparent;
   color: var(--ink);
-  resize: vertical;
-  line-height: 1.5;
+  font-size: 15px;
+  line-height: 1.55;
+  resize: none;
   outline: none;
+}
+
+.composer-textarea:focus,
+.composer-textarea:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 
 .composer-textarea::placeholder {
   color: var(--ink-muted);
+}
+
+.composer-card .btn-primary:disabled {
+  background: var(--surface-hover);
+  border-color: var(--border);
+  color: var(--ink-muted);
+  opacity: 1;
 }
 
 .composer-toolbar {

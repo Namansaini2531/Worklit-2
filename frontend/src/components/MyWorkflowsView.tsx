@@ -51,7 +51,7 @@ export function MyWorkflowsView({
           <p className="page-subtitle">
             {isHi
               ? "सहेजे गए वर्कफ़्लो चलाएँ, एक्सपोर्ट करें, लॉग देखें या Undo करें।"
-              : "Run, edit, export as .kitbag, inspect logs, undo file changes, or delete saved workflows."}
+              : "Run, edit, export as .worklet, inspect logs, undo file changes, or delete saved workflows."}
           </p>
         </div>
       </div>
@@ -84,14 +84,14 @@ export function MyWorkflowsView({
           <Upload size={16} strokeWidth={1.6} />
           <span>
             {isHi
-              ? ".kitbag पैकेज आयात करने के लिए यहाँ छोड़ें — चेकसम और अनुमति समीक्षा के बाद ही इंस्टॉल होगा"
-              : "Drop a .kitbag file here to verify checksums, schema, and review permissions before installing"}
+              ? ".worklet या .kitbag पैकेज आयात करने के लिए यहाँ छोड़ें — चेकसम और अनुमति समीक्षा के बाद ही इंस्टॉल होगा"
+              : "Drop a .worklet file here to verify checksums, schema, and review permissions before installing (.kitbag also supported)"}
           </span>
         </div>
         <input
           ref={fileInputRef}
           type="file"
-          accept=".kitbag"
+          accept=".worklet,.kitbag"
           hidden
           onChange={(e) => {
             const file = e.target.files?.[0];
@@ -100,7 +100,7 @@ export function MyWorkflowsView({
           }}
         />
         <button type="button" className="btn btn-sm btn-quiet" onClick={() => fileInputRef.current?.click()}>
-          {isHi ? "फ़ाइल चुनें" : "Choose .kitbag"}
+          {isHi ? "फ़ाइल चुनें" : "Choose .worklet"}
         </button>
       </div>
 

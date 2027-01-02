@@ -8,14 +8,14 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from worklit.credentials import CredentialStore, InMemoryCredentialBackend
-from worklit.db import WorklitDB
-from worklit.editor import apply_manual_edit
-from worklit.model_adapter import FakeModelAdapter
-from worklit.models import SchemaValidationError, UnknownStepError
-from worklit.server import create_app
-from worklit.templates import get_template
-from worklit.workflow_store import WorkflowStore
+from worklet.credentials import CredentialStore, InMemoryCredentialBackend
+from worklet.db import WorkletDB
+from worklet.editor import apply_manual_edit
+from worklet.model_adapter import FakeModelAdapter
+from worklet.models import SchemaValidationError, UnknownStepError
+from worklet.server import create_app
+from worklet.templates import get_template
+from worklet.workflow_store import WorkflowStore
 
 
 def test_manual_editor_works_without_any_model_and_highlights_new_permissions() -> None:
@@ -66,10 +66,10 @@ def test_manual_editor_works_without_any_model_and_highlights_new_permissions() 
 
 
 def test_workflow_store_revalidates_on_load_and_blocks_tampering(tmp_path: Path) -> None:
-    from worklit.config import WorklitPaths
+    from worklet.config import WorkletPaths
 
-    paths = WorklitPaths.from_root(tmp_path / "data").ensure_dirs()
-    db = WorklitDB(paths.db_path)
+    paths = WorkletPaths.from_root(tmp_path / "data").ensure_dirs()
+    db = WorkletDB(paths.db_path)
     store = WorkflowStore(paths, db)
 
     saved = store.save(get_template("study_folder_organizer"))
@@ -128,7 +128,7 @@ def test_phase2_api_endpoints_never_leak_keys(tmp_path: Path) -> None:
         model_adapter_override=fake,
     )
     client = TestClient(app)
-    headers = {"X-Worklit-Token": "tok-p2"}
+    headers = {"X-Worklet-Token": "tok-p2"}
 
     # Templates work with no key.
     tpls = client.get("/api/templates", headers=headers)
