@@ -1,6 +1,7 @@
 export type RiskLevel = "low" | "medium" | "high" | "critical";
 export type Language = "en" | "hi" | "mr";
 export type BrowserMode = "auto" | "hidden" | "visible";
+export type DefaultBrowser = "auto" | "msedge" | "chrome" | "brave";
 export type NavModule = "new" | "workflows" | "triggers" | "gallery" | "settings";
 
 export interface RoleSpec {
@@ -113,7 +114,7 @@ export interface SystemProfile {
   architecture: string;
   ram_total_gb: number;
   ram_available_gb: number;
-  browsers: Array<{ name: string; path: string }>;
+  browsers: Array<{ id?: string; name: string; path: string; playwright_supported?: boolean }>;
   apps: string[];
   known_folders: Record<string, { path: string; exists: boolean; onedrive_redirected: boolean }>;
   model_profile: {
@@ -195,6 +196,7 @@ export interface AppSettings {
   base_url: string;
   model_routes: ModelRoute[];
   allowed_folders: string[];
+  default_browser: DefaultBrowser;
   browser_mode: BrowserMode;
   language: Language;
   local_only: boolean;

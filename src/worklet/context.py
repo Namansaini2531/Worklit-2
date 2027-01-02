@@ -94,22 +94,82 @@ def detect_known_folders() -> dict[str, dict[str, Any]]:
 
 def detect_installed_browsers() -> list[dict[str, Any]]:
     """Read-only check for common installed browsers on Windows."""
-    candidates = [
-        ("Microsoft Edge", Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / r"Microsoft\Edge\Application\msedge.exe"),
-        ("Microsoft Edge", Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / r"Microsoft\Edge\Application\msedge.exe"),
-        ("Google Chrome", Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / r"Google\Chrome\Application\chrome.exe"),
-        ("Google Chrome", Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / r"Google\Chrome\Application\chrome.exe"),
-        ("Mozilla Firefox", Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / r"Mozilla Firefox\firefox.exe"),
+    local_app = Path(os.environ.get("LOCALAPPDATA", ""))
+    candidates: list[tuple[str, str, Path, bool]] = [
+        ("msedge", "Microsoft Edge", Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / r"Microsoft\Edge\Application\msedge.exe", True),
+        ("msedge", "Microsoft Edge", Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / r"Microsoft\Edge\Application\msedge.exe", True),
+        ("chrome", "Google Chrome", Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / r"Google\Chrome\Application\chrome.exe", True),
+        ("chrome", "Google Chrome", Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / r"Google\Chrome\Application\chrome.exe", True),
+        ("chrome", "Google Chrome", local_app / r"Google\Chrome\Application\chrome.exe", True),
+        ("brave", "Brave", Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / r"BraveSoftware\Brave-Browser\Application\brave.exe", True),
+        ("brave", "Brave", Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / r"BraveSoftware\Brave-Browser\Application\brave.exe", True),
+        ("brave", "Brave", local_app / r"BraveSoftware\Brave-Browser\Application\brave.exe", True),
+        ("firefox", "Mozilla Firefox", Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / r"Mozilla Firefox\firefox.exe", False),
     ]
     seen: set[str] = set()
     found: list[dict[str, Any]] = []
-    for name, exe in candidates:
-        if name in seen:
+    for bid, name, exe, pw_ok in candidates:
+        if bid in seen:
             continue
         if exe.is_file():
-            seen.add(name)
-            found.append({"name": name, "path": str(exe)})
+            seen.add(bid)
+            found.append({"id": bid, "name": name, "path": str(exe), "playwright_supported": pw_ok})
     return found
+
+
+def _detect_windows_default_browser_id() -> str | None:
+    """Read-only lookup of Windows default HTTPS browser ProgId mapped to supported Chromium IDs."""
+    if os.name != "nt":
+        return None
+    try:
+        import winreg
+
+        with winreg.OpenKey(
+            winreg.HKEY_CURRENT_USER,
+            r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice",
+        ) as key:
+            prog_id, _ = winreg.QueryValueEx(key, "ProgId")
+    except OSError:
+        return None
+    lower = str(prog_id).lower()
+    if "msedge" in lower:
+        return "msedge"
+    if "chrome" in lower:
+        return "chrome"
+    if "brave" in lower:
+        return "brave"
+    return None
+
+
+def resolve_browser_launch_spec(choice: str = "auto") -> tuple[str, str, dict[str, Any]]:
+    """Resolve 'auto' | 'msedge' | 'chrome' | 'brave' to (id, name, Playwright launch kwargs)."""
+    normalized = (choice or "auto").lower().strip()
+    installed = {b["id"]: b for b in detect_installed_browsers() if b.get("playwright_supported")}
+
+    if normalized == "auto":
+        default_id = _detect_windows_default_browser_id()
+        order = ([default_id] if default_id else []) + ["msedge", "chrome", "brave"]
+        for bid in order:
+            if bid in installed:
+                normalized = bid
+                break
+        else:
+            normalized = "msedge"
+
+    if normalized in {"msedge", "chrome"}:
+        if installed and normalized not in installed:
+            return normalized, ("Microsoft Edge" if normalized == "msedge" else "Google Chrome"), {}
+        return (
+            normalized,
+            "Microsoft Edge" if normalized == "msedge" else "Google Chrome",
+            {"channel": normalized},
+        )
+    if normalized == "brave":
+        info = installed.get("brave")
+        if info is None:
+            return "brave", "Brave", {}
+        return "brave", "Brave", {"executable_path": info["path"]}
+    return "msedge", "Microsoft Edge", {"channel": "msedge"}
 
 
 def detect_installed_apps() -> list[str]:

@@ -12,6 +12,7 @@ from typing import Any
 from urllib.parse import urljoin
 
 from .browser_models import CandidateElement, PageSnapshot
+from .context import resolve_browser_launch_spec
 from .domain_guard import DomainBlockedError, DomainGuard
 from .models import WorkletError
 
@@ -84,8 +85,9 @@ class PlaywrightBrowserBackend(BrowserBackend):
     - Adds zero stealth flags or anti-bot evasion.
     """
 
-    def __init__(self, *, action_timeout_ms: int = 8000) -> None:
+    def __init__(self, *, action_timeout_ms: int = 8000, browser_choice: str = "auto") -> None:
         self._action_timeout_ms = action_timeout_ms
+        self._browser_choice = browser_choice
         self._pw: Any = None
         self._context: Any = None
         self._page: Any = None
@@ -103,27 +105,38 @@ class PlaywrightBrowserBackend(BrowserBackend):
             from playwright.sync_api import sync_playwright  # type: ignore[import-not-found]
         except ImportError as exc:
             raise PlaywrightNotInstalledError(
-                "Playwright is not installed. Run 'pip install playwright' to control installed Microsoft Edge."
+                "Playwright is not installed. Run 'pip install playwright' to control your selected browser."
             ) from exc
+
+        browser_id, browser_name, launch_extra = resolve_browser_launch_spec(self._browser_choice)
+        if not launch_extra:
+            raise WorkletError(
+                f"Selected browser '{browser_name}' ({browser_id}) was not found on this PC. "
+                "Pick another browser in Settings."
+            )
 
         profile_dir.mkdir(parents=True, exist_ok=True)
         self._domain_guard = domain_guard
         self._pw = sync_playwright().start()
         self._context = self._pw.chromium.launch_persistent_context(
             user_data_dir=str(profile_dir),
-            channel="msedge",
             headless=headless,
             accept_downloads=True,
+            **launch_extra,
         )
 
         # Restore cookies from checkpoint if present (session cookies included!).
         if storage_state and storage_state.get("cookies"):
             self._context.add_cookies(storage_state["cookies"])
 
-        # Intercept every navigation / request / redirect hop against allowed_domains.
+        # Intercept every document navigation / redirect hop against allowed_domains.
+        # Passive assets (CSS, scripts, images, fonts, audio/video) load so allowed real sites render.
         def _route_handler(route: Any, request: Any) -> None:
             url = request.url
-            if url.startswith(("about:", "blob:")):
+            if url.startswith(("about:", "blob:", "data:")):
+                route.continue_()
+                return
+            if not request.is_navigation_request():
                 route.continue_()
                 return
             try:

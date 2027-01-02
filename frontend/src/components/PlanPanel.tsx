@@ -126,6 +126,12 @@ export function PlanPanel({
 
   const defaultFolder = allowedFolders[0] ?? "";
   const effectiveBinding = (role: string) => roleBindings[role] ?? defaultFolder;
+  const roleEntries = Object.entries(workflow.roles);
+  const needsFolders = roleEntries.length > 0;
+  const needsRollNo =
+    roleEntries.some(([r]) => /lab|submiss|roll/i.test(r)) ||
+    workflow.steps.some((s) => JSON.stringify(s.params ?? {}).toLowerCase().includes("roll"));
+  const missingRequiredFolders = needsFolders && allowedFolders.length === 0;
   const approvalCount = workflow.steps.filter((s) => s.requires_approval).length;
   const filesTouched = activeRun?.files_touched ?? [];
   const activityCount = logEntries.length + filesTouched.length;
@@ -363,28 +369,49 @@ export function PlanPanel({
                 {isDryRunPending
                   ? tr(
                       language,
-                      "Dry run preview (no files will change)",
-                      "टेस्ट रन (सुरक्षित — कोई फ़ाइल नहीं बदलेगी)",
-                      "चाचणी रन (सुरक्षित — कोणतीही फाइल बदलणार नाही)"
+                      "Dry run preview (no files or websites will be changed)",
+                      "टेस्ट रन (सुरक्षित — कोई फ़ाइल या वेबसाइट नहीं बदलेगी)",
+                      "चाचणी रन (सुरक्षित — कोणतीही फाइल किंवा वेबसाइट बदलणार नाही)"
                     )
-                  : tr(
-                      language,
-                      "Choose folders for this run",
-                      "रन शुरू करने से पहले फ़ोल्डर चुनें",
-                      "रन सुरू करण्यापूर्वी फोल्डर्स निवडा"
-                    )}
+                  : needsFolders
+                    ? tr(
+                        language,
+                        "Choose folders for this run",
+                        "रन शुरू करने से पहले फ़ोल्डर चुनें",
+                        "रन सुरू करण्यापूर्वी फोल्डर्स निवडा"
+                      )
+                    : tr(
+                        language,
+                        "Ready to run",
+                        "चलाने के लिए तैयार",
+                        "चालवण्यासाठी तयार"
+                      )}
               </div>
               <div className="muted" style={{ fontSize: 12 }}>
-                {tr(
-                  language,
-                  "Only folders listed in Settings can be used.",
-                  "केवल सेटिंग्स में अनुमत फ़ोल्डरों का ही उपयोग होगा।",
-                  "फक्त सेटिंग्जमध्ये परवानगी असलेले फोल्डर्स वापरले जातील."
-                )}
+                {needsFolders
+                  ? tr(
+                      language,
+                      "Only folders listed in Settings can be used.",
+                      "केवल सेटिंग्स में अनुमत फ़ोल्डरों का ही उपयोग होगा।",
+                      "फक्त सेटिंग्जमध्ये परवानगी असलेले फोल्डर्स वापरले जातील."
+                    )
+                  : workflow.allowed_domains.length > 0
+                    ? tr(
+                        language,
+                        `No local folders needed. Allowed websites: ${workflow.allowed_domains.join(", ")}`,
+                        `कोई स्थानीय फ़ोल्डर ज़रूरी नहीं। अनुमत साइट्स: ${workflow.allowed_domains.join(", ")}`,
+                        `कोणतेही स्थानिक फोल्डर आवश्यक नाही. परवानगी असलेल्या साइट्स: ${workflow.allowed_domains.join(", ")}`
+                      )
+                    : tr(
+                        language,
+                        "No local folders needed for this workflow.",
+                        "इस वर्कफ़्लो के लिए कोई स्थानीय फ़ोल्डर ज़रूरी नहीं।",
+                        "या वर्कफ्लोसाठी कोणतेही स्थानिक फोल्डर आवश्यक नाही."
+                      )}
               </div>
             </div>
 
-            {allowedFolders.length === 0 && (
+            {missingRequiredFolders && (
               <div className="perm-alert">
                 {tr(
                   language,
@@ -395,47 +422,53 @@ export function PlanPanel({
               </div>
             )}
 
-            <datalist id="worklet-allowed-folders">
-              {allowedFolders.map((folder) => (
-                <option key={folder} value={folder} />
-              ))}
-            </datalist>
+            {needsFolders && (
+              <>
+                <datalist id="worklet-allowed-folders">
+                  {allowedFolders.map((folder) => (
+                    <option key={folder} value={folder} />
+                  ))}
+                </datalist>
 
-            {Object.entries(workflow.roles).map(([roleName, spec]) => (
-              <div className="field" key={roleName}>
+                {roleEntries.map(([roleName, spec]) => (
+                  <div className="field" key={roleName}>
+                    <label>
+                      {spec.description}{" "}
+                      <span className="muted mono" style={{ fontWeight: 400 }}>{`{${roleName}}`}</span>
+                    </label>
+                    <input
+                      className="input mono"
+                      list="worklet-allowed-folders"
+                      value={effectiveBinding(roleName)}
+                      onChange={(e) =>
+                        setRoleBindings((prev) => ({ ...prev, [roleName]: e.target.value }))
+                      }
+                      placeholder={defaultFolder || "Pick a folder path"}
+                    />
+                  </div>
+                ))}
+              </>
+            )}
+
+            {needsRollNo && (
+              <div className="field">
                 <label>
-                  {spec.description}{" "}
-                  <span className="muted mono" style={{ fontWeight: 400 }}>{`{${roleName}}`}</span>
+                  {tr(
+                    language,
+                    "Roll number (optional, non-secret)",
+                    "रोल नंबर (ऐच्छिक, पासवर्ड नहीं)",
+                    "रोल नंबर (ऐच्छिक, पासवर्ड नाही)"
+                  )}
                 </label>
-                <input
-                  className="input mono"
-                  list="worklet-allowed-folders"
-                  value={effectiveBinding(roleName)}
-                  onChange={(e) =>
-                    setRoleBindings((prev) => ({ ...prev, [roleName]: e.target.value }))
-                  }
-                  placeholder={defaultFolder || "Pick a folder path"}
-                />
+                <input className="input mono" value={rollNo} onChange={(e) => setRollNo(e.target.value)} />
               </div>
-            ))}
-
-            <div className="field">
-              <label>
-                {tr(
-                  language,
-                  "Roll number (optional, non-secret)",
-                  "रोल नंबर (ऐच्छिक, पासवर्ड नहीं)",
-                  "रोल नंबर (ऐच्छिक, पासवर्ड नाही)"
-                )}
-              </label>
-              <input className="input mono" value={rollNo} onChange={(e) => setRollNo(e.target.value)} />
-            </div>
+            )}
 
             <div className="toolbar-group">
               <button
                 type="button"
                 className="btn btn-sm btn-primary"
-                disabled={allowedFolders.length === 0}
+                disabled={missingRequiredFolders}
                 onClick={submitRun}
               >
                 {isDryRunPending

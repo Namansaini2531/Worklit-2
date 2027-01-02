@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, CheckCircle2, Plus, RefreshCw, Trash2 } from "lucid
 import type {
   AppSettings,
   BrowserMode,
+  DefaultBrowser,
   DiscoveredModel,
   Language,
   ModelRoute,
@@ -510,11 +511,57 @@ export function SettingsView({
 
           <div className="switch-row">
             <div>
+              <div style={{ fontWeight: 500 }}>
+                {tr(lang, "Default browser", "डिफ़ॉल्ट ब्राउज़र", "डिफॉल्ट ब्राउझर")}
+              </div>
+              <div className="muted" style={{ fontSize: 12 }}>
+                {tr(
+                  lang,
+                  "Browser used when running web workflow steps (separate Worklet profile).",
+                  "वेब वर्कफ़्लो चरणों के लिए उपयोग होने वाला ब्राउज़र (अलग Worklet प्रोफ़ाइल)।",
+                  "वेब वर्कफ्लो टप्प्यांसाठी वापरला जाणारा ब्राउझर (स्वतंत्र Worklet प्रोफाइल)."
+                )}
+              </div>
+            </div>
+            <select
+              className="select"
+              value={settings.default_browser}
+              onChange={(e) =>
+                void onSaveSettings({ default_browser: e.target.value as DefaultBrowser })
+              }
+            >
+              <option value="auto">
+                {tr(lang, "Auto (system default)", "ऑटो (सिस्टम डिफ़ॉल्ट)", "ऑटो (सिस्टम डिफॉल्ट)")}
+              </option>
+              {(
+                [
+                  ["msedge", "Microsoft Edge"],
+                  ["chrome", "Google Chrome"],
+                  ["brave", "Brave"],
+                ] as const
+              ).map(([bid, label]) => {
+                const detected = systemProfile?.browsers.some(
+                  (b) => b.id === bid || b.name === label
+                );
+                const status = detected
+                  ? tr(lang, " · installed", " · इंस्टॉल है", " · इंस्टॉल आहे")
+                  : tr(lang, " · not found", " · नहीं मिला", " · सापडला नाही");
+                return (
+                  <option key={bid} value={bid}>
+                    {label}{systemProfile ? status : ""}
+                  </option>
+                );
+              })}
+            </select>
+          </div>
+
+          <div className="switch-row">
+            <div>
               <div style={{ fontWeight: 500 }}>{tr(lang, "Browser mode", "ब्राउज़र मोड", "ब्राउझर मोड")}</div>
               <div className="muted" style={{ fontSize: 12 }}>
                 {tr(
                   lang,
-                  "Auto runs headless and opens Edge visibly only when a human check or Watch requires it.",
+                  "Auto runs headless and opens the browser visibly only when a human check or Watch requires it.",
                   "Auto ज़रूरत पर विंडो खोलता है और फिर पृष्ठभूमि में लौटता है।",
                   "Auto गरज असेल तेव्हाच विंडो उघडतो आणि नंतर बॅकग्राउंडला परत जातो."
                 )}

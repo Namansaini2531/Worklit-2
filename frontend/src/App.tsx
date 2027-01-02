@@ -32,6 +32,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   base_url: "",
   model_routes: [{ provider: "gemini", model: "gemini-2.5-flash", base_url: "" }],
   allowed_folders: [],
+  default_browser: "auto",
   browser_mode: "auto",
   language: "en",
   local_only: false,

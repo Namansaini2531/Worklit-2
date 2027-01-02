@@ -222,3 +222,83 @@ class pytest_raises_ws_close:
 
         assert exc_type is WebSocketDisconnect and exc_val.code == self.expected_code
         return True
+
+
+def _sample_browser_only_workflow() -> dict:
+    return validate_and_compile_workflow(
+        {
+            "schema_version": "1.0",
+            "id": "wf_yt_music_test",
+            "name": "Open YouTube Music",
+            "version": "1.0.0",
+            "description": "Browser-only workflow with zero local folder roles.",
+            "language": "en",
+            "roles": {},
+            "allowed_domains": ["music.youtube.com"],
+            "steps": [
+                {
+                    "id": "goto_1",
+                    "type": "browser_goto",
+                    "params": {"url": "https://music.youtube.com/"},
+                    "inputs": [],
+                    "outputs": [],
+                }
+            ],
+        },
+        is_model_draft=True,
+    )
+
+
+def test_browser_only_workflow_dry_run_needs_no_allowed_folders(tmp_path: Path) -> None:
+    paths = WorkletPaths.from_root(tmp_path / "data").ensure_dirs()
+    db = WorkletDB(paths.db_path)
+    manager = RunManager(paths, db)
+
+    async def _run() -> str:
+        rec = await manager.start_run(
+            _sample_browser_only_workflow(),
+            allowed_roots=[],
+            role_bindings={},
+            dry_run=True,
+        )
+        final = await manager.wait_for_run(rec.run_id)
+        return final.status
+
+    assert asyncio.run(_run()) == "completed"
+
+
+def test_browser_only_workflow_live_run_uses_engine_or_reports_missing_playwright(
+    tmp_path: Path, monkeypatch
+) -> None:
+    import worklet.runner as runner_mod
+    from worklet.browser_backend import FakeBrowserBackend
+    from worklet.browser_models import PageSnapshot
+
+    class StubBackend(FakeBrowserBackend):
+        def __init__(self, browser_choice: str = "auto") -> None:
+            super().__init__()
+            self.browser_choice = browser_choice
+
+        def goto(self, url: str) -> PageSnapshot:
+            return PageSnapshot(url=url, title="YouTube Music", visible_text="Liked Music")
+
+    monkeypatch.setattr(runner_mod, "PlaywrightBrowserBackend", StubBackend)
+
+    paths = WorkletPaths.from_root(tmp_path / "data").ensure_dirs()
+    db = WorkletDB(paths.db_path)
+    manager = RunManager(paths, db)
+
+    async def _run() -> tuple[str, dict]:
+        rec = await manager.start_run(
+            _sample_browser_only_workflow(),
+            allowed_roots=[],
+            role_bindings={},
+            dry_run=False,
+        )
+        final = await manager.wait_for_run(rec.run_id)
+        return final.status, final.outputs
+
+    status, outputs = asyncio.run(_run())
+    assert status == "completed"
+    assert outputs["goto_1"]["url"] == "https://music.youtube.com/"
+

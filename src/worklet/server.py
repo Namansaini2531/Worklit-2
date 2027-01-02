@@ -57,6 +57,7 @@ from .triggers import TriggerEngine
 from .workflow_store import WorkflowStore
 
 ALLOWED_BROWSER_MODES = frozenset({"auto", "hidden", "visible"})
+ALLOWED_DEFAULT_BROWSERS = frozenset({"auto", "msedge", "chrome", "brave"})
 ALLOWED_LANGUAGES = frozenset({"en", "hi", "mr"})
 
 
@@ -183,6 +184,7 @@ def create_app(
             "base_url": primary.get("base_url", ""),
             "model_routes": routes,
             "allowed_folders": list(db.get_setting("allowed_folders", [])),
+            "default_browser": str(db.get_setting("default_browser", "auto")),
             "browser_mode": str(db.get_setting("browser_mode", "auto")),
             "language": str(db.get_setting("language", "en")),
             "local_only": bool(db.get_setting("local_only", False)),
@@ -378,6 +380,11 @@ def create_app(
                 raise HTTPException(status_code=422, detail="allowed_folders must be a list.")
             cleaned = [str(Path(f).expanduser()) for f in folders if str(f).strip()]
             db.set_setting("allowed_folders", cleaned)
+        if "default_browser" in payload:
+            chosen = str(payload["default_browser"]).lower().strip()
+            if chosen not in ALLOWED_DEFAULT_BROWSERS:
+                raise HTTPException(status_code=422, detail=f"Invalid default_browser: {chosen!r}")
+            db.set_setting("default_browser", chosen)
         if "browser_mode" in payload:
             mode = str(payload["browser_mode"]).lower().strip()
             if mode not in ALLOWED_BROWSER_MODES:

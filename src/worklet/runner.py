@@ -6,14 +6,19 @@ import asyncio
 import fnmatch
 import json
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
+from .browser_backend import PlaywrightBrowserBackend, PlaywrightNotInstalledError
+from .browser_engine import BrowserActionPausedError, BrowserEngine
+from .browser_models import BrowserPreference
 from .catalogue import validate_and_compile_workflow
 from .config import WorkletPaths
-from .context import read_document_snippet
+from .context import read_document_snippet, resolve_browser_launch_spec
 from .db import WorkletDB
+from .domain_guard import DomainGuard
 from .fs_ops import SandboxedFileOps, sha256_file
 from .injection_guard import scan_untrusted_text
 from .journal import RunJournal, format_log_lines, utc_now_iso
@@ -26,6 +31,20 @@ from .undo import UndoSummary, undo_run
 from .workflow_store import WorkflowStore
 
 MAX_CHAIN_DEPTH = 3
+_FS_STEP_TYPES = frozenset(
+    {
+        "scan_folder",
+        "find_files",
+        "read_snippet",
+        "check_rubric",
+        "rename_copy",
+        "move",
+        "zip",
+        "write_report",
+        "browser_upload",
+        "browser_download",
+    }
+)
 
 EventCallback = Callable[[dict[str, Any]], None]
 
@@ -205,12 +224,15 @@ class RunManager:
         roll_no: str = "CS2027-001",
     ) -> RunRecord:
         workflow = validate_and_compile_workflow(workflow_raw, is_model_draft=False)
-        if not allowed_roots:
+        needs_folders = bool(workflow["roles"]) or any(
+            s["type"] in _FS_STEP_TYPES for s in workflow["steps"]
+        )
+        if needs_folders and not allowed_roots:
             raise SandboxError("Configure at least one allowed folder in Settings before running.")
 
-        sandbox = PathSandbox([Path(r) for r in allowed_roots])
+        sandbox: PathSandbox | None = PathSandbox([Path(r) for r in allowed_roots]) if allowed_roots else None
         for role_name, role_spec in workflow["roles"].items():
-            if role_name in role_bindings:
+            if role_name in role_bindings and sandbox is not None:
                 sandbox.bind_role(role_name, role_bindings[role_name])
             elif role_spec.get("required"):
                 raise SandboxError(f"Missing folder mapping for required role '{{{role_name}}}'.")
@@ -231,7 +253,8 @@ class RunManager:
         )
         self.runs[run_id] = record
         self._journals[run_id] = journal
-        self._sandboxes[run_id] = sandbox
+        if sandbox is not None:
+            self._sandboxes[run_id] = sandbox
 
         self.db.record_run(
             run_id=run_id,
@@ -320,14 +343,20 @@ class RunManager:
         self,
         record: RunRecord,
         workflow: dict[str, Any],
-        sandbox: PathSandbox,
+        sandbox: PathSandbox | None,
         journal: RunJournal,
         *,
         model_adapter: ModelAdapter | None,
         auto_approve_for_tests: bool | None,
         roll_no: str,
     ) -> None:
-        ops = SandboxedFileOps(sandbox, journal, self.paths.trash, dry_run=record.dry_run)
+        ops: SandboxedFileOps | None = (
+            SandboxedFileOps(sandbox, journal, self.paths.trash, dry_run=record.dry_run)
+            if sandbox is not None
+            else None
+        )
+        browser_executor: ThreadPoolExecutor | None = None
+        browser_engine: BrowserEngine | None = None
         try:
             for idx, step in enumerate(workflow["steps"]):
                 record.current_step_index = idx
@@ -337,6 +366,7 @@ class RunManager:
                 record.step_statuses[step_id] = "running"
                 self._emit(record, "step_started", {"step_id": step_id, "step_type": stype, "index": idx})
 
+                approved = False
                 if step.get("requires_approval") and not record.dry_run:
                     prompt_en = params.get("prompt") or f"Allow step '{step_id}' ({stype})?"
                     prompt_hi = params.get("prompt_hi") or f"क्या चरण '{step_id}' ({stype}) की अनुमति दें?"
@@ -361,15 +391,49 @@ class RunManager:
                         break
 
                 await asyncio.sleep(0)  # Yield so WebSocket subscribers receive live events smoothly.
-                self._execute_single_step(
-                    record,
-                    step,
-                    sandbox,
-                    ops,
-                    journal,
-                    model_adapter=model_adapter,
-                    roll_no=roll_no,
-                )
+                if stype.startswith("browser_") and not record.dry_run:
+                    if browser_executor is None:
+                        browser_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix=f"pw-{record.run_id}")
+                    if browser_engine is None:
+                        pref_raw = str(self.db.get_setting("browser_mode", "auto")).lower().strip()
+                        try:
+                            pref = BrowserPreference(pref_raw)
+                        except ValueError:
+                            pref = BrowserPreference.AUTO
+                        browser_choice = str(self.db.get_setting("default_browser", "auto")).lower().strip()
+                        browser_id, _browser_name, _extra = resolve_browser_launch_spec(browser_choice)
+                        engine = BrowserEngine(
+                            backend=PlaywrightBrowserBackend(browser_choice=browser_choice),
+                            profile_dir=self.paths.profiles / browser_id,
+                            checkpoint_dir=self.paths.temp / "checkpoints" / record.run_id,
+                            domain_guard=DomainGuard(workflow.get("allowed_domains", [])),
+                            journal=journal,
+                            run_id=record.run_id,
+                            workflow_id=record.workflow_id,
+                            preference=pref,
+                            sandbox=sandbox,
+                            model_adapter=model_adapter,
+                        )
+                        loop = asyncio.get_running_loop()
+                        await loop.run_in_executor(browser_executor, engine.start)
+                        browser_engine = engine
+                    loop = asyncio.get_running_loop()
+                    await loop.run_in_executor(
+                        browser_executor,
+                        lambda e=browser_engine, s=step, ap=approved: self._execute_browser_step(
+                            record, s, e, sandbox, journal, approved=ap
+                        ),
+                    )
+                else:
+                    self._execute_single_step(
+                        record,
+                        step,
+                        sandbox,
+                        ops,
+                        journal,
+                        model_adapter=model_adapter,
+                        roll_no=roll_no,
+                    )
                 record.step_statuses[step_id] = "ok"
                 self._emit(
                     record,
@@ -380,7 +444,13 @@ class RunManager:
                 record.status = "completed"
                 record.current_step_index = record.total_steps
 
-        except (SandboxError, SensitiveFileError, ModelError, WorkletError) as exc:
+        except BrowserActionPausedError as exc:
+            record.status = "waiting_user"
+            record.error = exc.message_en
+            cur_id = workflow["steps"][record.current_step_index]["id"]
+            record.step_statuses[cur_id] = "waiting_user"
+            self._emit(record, "step_blocked", {"step_id": cur_id, "error": exc.message_en})
+        except (SandboxError, SensitiveFileError, ModelError, PlaywrightNotInstalledError, WorkletError) as exc:
             record.status = "failed"
             record.error = str(exc)
             cur_id = workflow["steps"][record.current_step_index]["id"]
@@ -396,6 +466,14 @@ class RunManager:
             )
             self._emit(record, "step_blocked", {"step_id": cur_id, "error": redact_text(str(exc))})
         finally:
+            if browser_engine is not None and browser_executor is not None:
+                try:
+                    loop = asyncio.get_running_loop()
+                    await loop.run_in_executor(browser_executor, browser_engine.close)
+                except Exception:
+                    pass
+            if browser_executor is not None:
+                browser_executor.shutdown(wait=False)
             record.finished_at = utc_now_iso()
             self.db.record_run(
                 run_id=record.run_id,
@@ -417,12 +495,97 @@ class RunManager:
                 {"status": record.status, "error": record.error, "files_touched": list(record.files_touched)},
             )
 
+    def _execute_browser_step(
+        self,
+        record: RunRecord,
+        step: dict[str, Any],
+        engine: BrowserEngine,
+        sandbox: PathSandbox | None,
+        journal: RunJournal,
+        *,
+        approved: bool,
+    ) -> None:
+        stype = step["type"]
+        sid = step["id"]
+        params = step["params"]
+        repeat_safe = bool(step.get("repeat_safe", False))
+
+        if stype == "browser_goto":
+            snap = engine.execute_goto(str(params["url"]), step_id=sid, repeat_safe=repeat_safe)
+            record.outputs[sid] = {"url": snap.url, "title": snap.title}
+            return
+        if stype == "browser_click":
+            result = engine.execute_click(
+                params.get("selector") or {},
+                step_id=sid,
+                action_kind=str(params.get("action_kind", "click")),
+                approved=approved,
+                expected_text=params.get("expected_text"),
+                repeat_safe=repeat_safe,
+            )
+            if hasattr(result, "url"):
+                record.outputs[sid] = {"url": result.url, "title": result.title}
+            return
+        if stype == "browser_fill":
+            val = str(params.get("value", ""))
+            snap = engine.execute_fill(params.get("selector") or {}, val, step_id=sid, repeat_safe=repeat_safe)
+            record.outputs[sid] = {"url": snap.url, "title": snap.title}
+            return
+        if stype == "browser_upload":
+            if sandbox is None:
+                raise SandboxError("Browser upload requires an allowed folder configured in Settings.")
+            src_file = sandbox.resolve_role_ref(str(params["file"]), reject_sensitive=True)
+            engine.execute_upload(
+                params.get("selector") or {},
+                src_file,
+                step_id=sid,
+                approved=approved,
+                expected_receipt_text=params.get("expected_receipt_text"),
+            )
+            record.files_touched.append(str(src_file))
+            return
+        if stype == "browser_download":
+            if sandbox is None:
+                raise SandboxError("Browser download requires an allowed folder configured in Settings.")
+            dst_folder = sandbox.resolve_role_ref(str(params["dst_folder"]))
+            filename = str(params.get("filename") or "download.bin")
+            saved = engine.execute_download(
+                params.get("selector") or {},
+                dst_folder,
+                filename,
+                step_id=sid,
+            )
+            record.files_touched.append(str(saved))
+            record.outputs[sid] = {"file": str(saved)}
+            return
+        if stype == "browser_verify":
+            snap = engine.backend.snapshot()
+            expected_text = str(params.get("expected_text") or params.get("text") or "").strip()
+            expected_url = str(params.get("url_contains") or "").strip()
+            if expected_url and expected_url.lower() not in snap.url.lower():
+                raise WorkletError(f"Expected URL containing '{expected_url}', got '{snap.url}'.")
+            if expected_text and expected_text.lower() not in snap.visible_text.lower():
+                raise WorkletError(f"Expected text '{expected_text}' was not found on the page.")
+            journal.record(
+                phase="after",
+                action="browser_verify",
+                status="ok",
+                reason="Page verification passed.",
+                message_en=f"Verified page '{snap.title or snap.url}'.",
+                message_hi=f"पृष्ठ '{snap.title or snap.url}' की पुष्टि हुई।",
+                step_id=sid,
+                step_type=stype,
+                paths=[snap.url] if snap.url else [],
+            )
+            record.outputs[sid] = {"url": snap.url, "title": snap.title}
+            return
+
     def _execute_single_step(
         self,
         record: RunRecord,
         step: dict[str, Any],
-        sandbox: PathSandbox,
-        ops: SandboxedFileOps,
+        sandbox: PathSandbox | None,
+        ops: SandboxedFileOps | None,
         journal: RunJournal,
         *,
         model_adapter: ModelAdapter | None,
@@ -431,6 +594,9 @@ class RunManager:
         stype = step["type"]
         sid = step["id"]
         params = step["params"]
+
+        if stype in _FS_STEP_TYPES and (sandbox is None or ops is None):
+            raise SandboxError("Configure at least one allowed folder in Settings to run file steps.")
 
         if stype == "scan_folder":
             folder = sandbox.resolve_role_ref(params["folder"])
@@ -698,6 +864,8 @@ class RunManager:
             return
 
         if stype == "run_workflow":
+            if sandbox is None or ops is None:
+                raise SandboxError("Chained workflows require at least one allowed folder in Settings.")
             self._execute_chained_workflow(
                 record=record,
                 step=step,
