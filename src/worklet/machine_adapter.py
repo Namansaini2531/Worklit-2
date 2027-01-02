@@ -108,7 +108,7 @@ def adapt_workflow_for_machine(
 
         # Pick binding deterministically while strictly respecting allowed_folders.
         best = ranked.get("best_match")
-        if best and (best["score"] >= 0.55 or not known_inside):
+        if best and (best["score"] >= 0.55 or (not known_inside and best["score"] >= 0.25)):
             selected = best["path"]
             source = "ranked_folder"
             confidence = float(best["score"])

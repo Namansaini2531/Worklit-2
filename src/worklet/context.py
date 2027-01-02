@@ -266,16 +266,22 @@ def rank_folder_candidates(
             direct_files = [p for p in folder.iterdir() if p.is_file() and not is_sensitive_filename(p)]
         except OSError:
             continue
-        if not direct_files:
-            continue
 
         matched: list[str] = []
         score = 0.0
         folder_name_tokens = set(_tokenize_hint(folder.name))
         name_overlap = hint_tokens & folder_name_tokens
-        if name_overlap:
+        exact_role_match = folder.name.lower() == role_name.lower()
+        if exact_role_match:
+            score += 0.85
+            matched.append(f"exact_dir:{folder.name}")
+        elif name_overlap:
             score += 0.35 * min(1.0, len(name_overlap) / max(1, len(hint_tokens)))
             matched.extend(sorted(f"dir:{t}" for t in name_overlap))
+
+        # Skip empty folders unless their folder name matched the role/hints.
+        if not direct_files and not name_overlap and not exact_role_match:
+            continue
 
         file_hit_count = 0
         ext_hit_count = 0
